@@ -1,0 +1,10 @@
+.venv
+__pycache__
+*.py[oc]
+.env
+.env.*
+!.env.example
+.git
+dist
+build
+*.egg-info
