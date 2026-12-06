@@ -6,11 +6,25 @@ from app.schemas.auth import (
     TokenPairResponse,
     UserResponse,
 )
+from app.schemas.project import (
+    ProjectCreateRequest,
+    ProjectMemberCreateRequest,
+    ProjectMemberResponse,
+    ProjectMemberUpdateRequest,
+    ProjectResponse,
+    ProjectUpdateRequest,
+)
 
 __all__ = [
     "LoginRequest",
     "LoginResponse",
     "LogoutRequest",
+    "ProjectCreateRequest",
+    "ProjectMemberCreateRequest",
+    "ProjectMemberResponse",
+    "ProjectMemberUpdateRequest",
+    "ProjectResponse",
+    "ProjectUpdateRequest",
     "RefreshRequest",
     "TokenPairResponse",
     "UserResponse",

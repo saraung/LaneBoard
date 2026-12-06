@@ -10,6 +10,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.api.routes.auth import router as auth_router
+from app.api.routes.projects import router as projects_router
 from app.core.config import settings
 from app.db.database import check_db_connection, engine, get_db
 from app.db.init_db import init_db
@@ -50,6 +51,7 @@ app.add_middleware(
 )
 
 app.include_router(auth_router)
+app.include_router(projects_router)
 
 
 @app.get("/")

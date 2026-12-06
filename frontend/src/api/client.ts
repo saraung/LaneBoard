@@ -4,6 +4,14 @@ import type {
   TokenPairResponse,
   User,
 } from '../types/auth'
+import type {
+  AddProjectMemberPayload,
+  CreateProjectPayload,
+  Project,
+  ProjectMember,
+  ProjectRole,
+  UpdateProjectPayload,
+} from '../types/projects'
 
 const API_BASE_URL = (
   import.meta.env.VITE_API_URL || 'http://localhost:8000'
@@ -196,5 +204,63 @@ export const authApi = {
 export const healthApi = {
   check(): Promise<HealthResponse> {
     return apiRequest<HealthResponse>('/health', { skipAuth: true })
+  },
+}
+
+export const projectsApi = {
+  list(): Promise<Project[]> {
+    return apiRequest<Project[]>('/api/projects')
+  },
+
+  create(payload: CreateProjectPayload): Promise<Project> {
+    return apiRequest<Project>('/api/projects', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  get(projectId: number): Promise<Project> {
+    return apiRequest<Project>(`/api/projects/${projectId}`)
+  },
+
+  update(projectId: number, payload: UpdateProjectPayload): Promise<Project> {
+    return apiRequest<Project>(`/api/projects/${projectId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  listMembers(projectId: number): Promise<ProjectMember[]> {
+    return apiRequest<ProjectMember[]>(`/api/projects/${projectId}/members`)
+  },
+
+  addMember(
+    projectId: number,
+    payload: AddProjectMemberPayload,
+  ): Promise<ProjectMember> {
+    return apiRequest<ProjectMember>(`/api/projects/${projectId}/members`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  updateMemberRole(
+    projectId: number,
+    userId: number,
+    role: ProjectRole,
+  ): Promise<ProjectMember> {
+    return apiRequest<ProjectMember>(
+      `/api/projects/${projectId}/members/${userId}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ role }),
+      },
+    )
+  },
+
+  removeMember(projectId: number, userId: number): Promise<void> {
+    return apiRequest<void>(`/api/projects/${projectId}/members/${userId}`, {
+      method: 'DELETE',
+    })
   },
 }

@@ -1,5 +1,7 @@
 import {
   Activity,
+  AlertCircle,
+  ArrowUpRight,
   CheckCircle2,
   ChevronRight,
   Clock,
@@ -11,6 +13,7 @@ import {
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
+  Plus,
   RefreshCw,
   Search,
   ShieldCheck,
@@ -19,9 +22,13 @@ import {
   X,
 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { ApiError, authApi, healthApi } from '../api/client'
+import { ApiError, authApi, healthApi, projectsApi } from '../api/client'
 import { BrandMark } from '../components/BrandMark'
+import { CreateProjectModal } from '../components/CreateProjectModal'
+import { ProjectDetailView } from '../components/ProjectDetailView'
+import { RoleBadge } from '../components/RoleBadge'
 import type { HealthResponse, User } from '../types/auth'
+import type { Project } from '../types/projects'
 
 interface HomePageProps {
   user: User
@@ -29,24 +36,24 @@ interface HomePageProps {
   onLogout: () => void
 }
 
-type NavSection = 'overview' | 'profile' | 'security'
+type NavSection = 'overview' | 'projects' | 'project-detail' | 'profile' | 'security'
 
 interface NavItem {
-  id: NavSection
+  id: 'overview' | 'projects' | 'profile' | 'security'
   label: string
   icon: typeof LayoutDashboard
 }
 
 const ACTIVE_NAV_ITEMS: NavItem[] = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+  { id: 'projects', label: 'Projects', icon: FolderKanban },
   { id: 'profile', label: 'Account Profile', icon: UserCheck },
   { id: 'security', label: 'Session & Security', icon: ShieldCheck },
 ]
 
 const UPCOMING_NAV_ITEMS = [
-  { label: 'Projects', icon: FolderKanban, badge: 'Soon' },
   { label: 'Board & Tickets', icon: KanbanSquare, badge: 'Soon' },
-  { label: 'Team & Roles', icon: Users, badge: 'Soon' },
+  { label: 'Activity', icon: Clock, badge: 'Soon' },
 ]
 
 function getInitials(fullName: string): string {
@@ -57,7 +64,16 @@ function getInitials(fullName: string): string {
 }
 
 export function HomePage({ user, onUserUpdated, onLogout }: HomePageProps) {
-  const [activeTab, setActiveTab] = useState<NavSection>('overview')
+  const [activeTab, setActiveTab] = useState<NavSection>('projects')
+  const [selectedProjectId, setSelectedProjectId] = useState<number | null>(
+    null,
+  )
+  const [showCreateModal, setShowCreateModal] = useState(false)
+
+  const [projects, setProjects] = useState<Project[]>([])
+  const [projectsLoading, setProjectsLoading] = useState(true)
+  const [projectsError, setProjectsError] = useState<string | null>(null)
+
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [navFilter, setNavFilter] = useState('')
@@ -81,8 +97,14 @@ export function HomePage({ user, onUserUpdated, onLogout }: HomePageProps) {
     )
   }, [navFilter])
 
+  const selectedProject = useMemo(
+    () => projects.find((p) => p.id === selectedProjectId) ?? null,
+    [projects, selectedProjectId],
+  )
+
   useEffect(() => {
     let active = true
+
     healthApi
       .check()
       .then((data) => {
@@ -99,6 +121,28 @@ export function HomePage({ user, onUserUpdated, onLogout }: HomePageProps) {
           )
         }
       })
+
+    projectsApi
+      .list()
+      .then((list) => {
+        if (active) {
+          setProjects(list)
+          setProjectsError(null)
+        }
+      })
+      .catch((err) => {
+        if (active) {
+          setProjectsError(
+            err instanceof ApiError ? err.detail : 'Could not load projects.',
+          )
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setProjectsLoading(false)
+        }
+      })
+
     return () => {
       active = false
     }
@@ -148,8 +192,21 @@ export function HomePage({ user, onUserUpdated, onLogout }: HomePageProps) {
     }
   }
 
-  const activeTabLabel =
-    ACTIVE_NAV_ITEMS.find((item) => item.id === activeTab)?.label ?? 'Overview'
+  function openProject(projectId: number) {
+    setSelectedProjectId(projectId)
+    setActiveTab('project-detail')
+    setMobileMenuOpen(false)
+  }
+
+  function handleProjectCreated(created: Project) {
+    setProjects((prev) => [created, ...prev])
+    setShowCreateModal(false)
+    openProject(created.id)
+  }
+
+  function handleProjectUpdated(updated: Project) {
+    setProjects((prev) => prev.map((p) => (p.id === updated.id ? updated : p)))
+  }
 
   const isHealthy = Boolean(health && health.database === 'connected')
 
@@ -242,7 +299,9 @@ export function HomePage({ user, onUserUpdated, onLogout }: HomePageProps) {
             <ul className="space-y-1">
               {filteredNavItems.map((item) => {
                 const Icon = item.icon
-                const isActive = activeTab === item.id
+                const isActive =
+                  activeTab === item.id ||
+                  (item.id === 'projects' && activeTab === 'project-detail')
                 return (
                   <li key={item.id}>
                     <button
@@ -253,25 +312,78 @@ export function HomePage({ user, onUserUpdated, onLogout }: HomePageProps) {
                       }}
                       title={compact ? item.label : undefined}
                       className={`flex w-full items-center rounded-lg px-2.5 py-2 text-sm font-medium transition ${
-                        compact ? 'justify-center' : 'gap-2.5'
+                        compact ? 'justify-center' : 'justify-between'
                       } ${
                         isActive
                           ? 'bg-indigo-600/20 text-white ring-1 ring-inset ring-indigo-500/35'
                           : 'text-slate-400 hover:bg-white/[0.06] hover:text-slate-100'
                       }`}
                     >
-                      <Icon
-                        className={`h-4 w-4 shrink-0 ${
-                          isActive ? 'text-indigo-400' : 'text-slate-400'
-                        }`}
-                      />
-                      {!compact && <span className="truncate">{item.label}</span>}
+                      <div className="flex items-center gap-2.5 overflow-hidden">
+                        <Icon
+                          className={`h-4 w-4 shrink-0 ${
+                            isActive ? 'text-indigo-400' : 'text-slate-400'
+                          }`}
+                        />
+                        {!compact && (
+                          <span className="truncate">{item.label}</span>
+                        )}
+                      </div>
+                      {!compact && item.id === 'projects' && (
+                        <span className="rounded-md bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold text-slate-300">
+                          {projects.length}
+                        </span>
+                      )}
                     </button>
                   </li>
                 )
               })}
             </ul>
           </div>
+
+          {/* Quick Project List in Sidebar */}
+          {!compact && projects.length > 0 && (
+            <div>
+              <div className="mb-2 flex items-center justify-between px-2.5">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  Your Projects
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setShowCreateModal(true)}
+                  aria-label="New project"
+                  className="rounded p-0.5 text-slate-400 hover:bg-white/10 hover:text-white"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              <ul className="space-y-1">
+                {projects.slice(0, 6).map((proj) => {
+                  const isCurrent =
+                    activeTab === 'project-detail' &&
+                    selectedProjectId === proj.id
+                  return (
+                    <li key={proj.id}>
+                      <button
+                        type="button"
+                        onClick={() => openProject(proj.id)}
+                        className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-xs transition ${
+                          isCurrent
+                            ? 'bg-white/10 font-medium text-white'
+                            : 'text-slate-400 hover:bg-white/[0.05] hover:text-slate-200'
+                        }`}
+                      >
+                        <span className="truncate">{proj.name}</span>
+                        <span className="shrink-0 rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
+                          {proj.key}
+                        </span>
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
+          )}
 
           <div>
             {!compact && (
@@ -407,25 +519,51 @@ export function HomePage({ user, onUserUpdated, onLogout }: HomePageProps) {
             <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-sm">
               <span className="font-medium text-slate-400">Workspace</span>
               <ChevronRight className="h-4 w-4 text-slate-300" />
-              <span className="font-semibold text-slate-900">
-                {activeTabLabel}
-              </span>
+              {activeTab === 'project-detail' && selectedProject ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('projects')}
+                    className="font-medium text-slate-500 hover:text-slate-900"
+                  >
+                    Projects
+                  </button>
+                  <ChevronRight className="h-4 w-4 text-slate-300" />
+                  <span className="font-semibold text-slate-900">
+                    {selectedProject.key}
+                  </span>
+                </>
+              ) : (
+                <span className="font-semibold text-slate-900">
+                  {ACTIVE_NAV_ITEMS.find((i) => i.id === activeTab)?.label ??
+                    'Overview'}
+                </span>
+              )}
             </nav>
           </div>
 
           <div className="flex items-center gap-2.5 sm:gap-3">
             {isHealthy && (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">
+              <span className="hidden items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 sm:inline-flex">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                 <span>System Online</span>
               </span>
             )}
             {healthError && (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700">
+              <span className="hidden items-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700 sm:inline-flex">
                 <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
                 <span>{healthError}</span>
               </span>
             )}
+
+            <button
+              type="button"
+              onClick={() => setShowCreateModal(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white shadow-2xs transition hover:bg-indigo-700"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>New Project</span>
+            </button>
 
             <button
               type="button"
@@ -434,23 +572,137 @@ export function HomePage({ user, onUserUpdated, onLogout }: HomePageProps) {
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
             >
               <LogOut className="h-3.5 w-3.5 text-slate-500" />
-              <span>{loggingOut ? 'Signing out...' : 'Log out'}</span>
+              <span className="hidden sm:inline">
+                {loggingOut ? 'Signing out...' : 'Log out'}
+              </span>
             </button>
           </div>
         </header>
 
         {/* Right Main Body */}
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-7 sm:px-6 lg:px-8">
+          {activeTab === 'projects' && (
+            <div className="space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+                    Projects
+                  </h1>
+                  <p className="mt-1 text-sm text-slate-500">
+                    Projects you belong to and your assigned access level.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setShowCreateModal(true)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-indigo-600/20 transition hover:bg-indigo-700"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Create Project</span>
+                </button>
+              </div>
+
+              {projectsError && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+                >
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+                  <span>{projectsError}</span>
+                </div>
+              )}
+
+              {projectsLoading ? (
+                <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center text-sm text-slate-500">
+                  Loading your projects...
+                </div>
+              ) : projects.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
+                  <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+                    <FolderKanban className="h-5 w-5" />
+                  </div>
+                  <h2 className="text-base font-semibold text-slate-900">
+                    No projects yet
+                  </h2>
+                  <p className="mx-auto mt-1 max-w-sm text-sm text-slate-500">
+                    Create your first project to organize team members and
+                    roles.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setShowCreateModal(true)}
+                    className="mt-5 inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-indigo-600/20 hover:bg-indigo-700"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>Create Project</span>
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                  {projects.map((project) => (
+                    <button
+                      key={project.id}
+                      type="button"
+                      onClick={() => openProject(project.id)}
+                      className="group flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-2xs transition hover:border-indigo-300 hover:shadow-md"
+                    >
+                      <div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="rounded-md bg-slate-900 px-2 py-0.5 font-mono text-xs font-semibold text-white">
+                            {project.key}
+                          </span>
+                          <RoleBadge role={project.my_role} />
+                        </div>
+
+                        <h2 className="mt-3 flex items-center justify-between text-base font-semibold text-slate-900 group-hover:text-indigo-700">
+                          <span className="truncate">{project.name}</span>
+                          <ArrowUpRight className="h-4 w-4 shrink-0 text-slate-300 transition group-hover:text-indigo-500" />
+                        </h2>
+
+                        <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-slate-500">
+                          {project.description || 'No description provided.'}
+                        </p>
+                      </div>
+
+                      <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
+                        <span className="inline-flex items-center gap-1.5">
+                          <Users className="h-3.5 w-3.5 text-slate-400" />
+                          <span>
+                            {project.member_count}{' '}
+                            {project.member_count === 1 ? 'member' : 'members'}
+                          </span>
+                        </span>
+                        <span className="tabular-nums">
+                          {new Date(project.created_at).toLocaleDateString()}
+                        </span>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeTab === 'project-detail' && selectedProjectId !== null && (
+            <ProjectDetailView
+              key={selectedProjectId}
+              projectId={selectedProjectId}
+              currentUserId={user.id}
+              onBack={() => setActiveTab('projects')}
+              onProjectUpdated={handleProjectUpdated}
+            />
+          )}
+
           {activeTab === 'overview' && (
             <div className="space-y-6">
-              {/* Page Title Bar */}
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
                     Welcome back, {user.full_name}
                   </h1>
                   <p className="mt-1 text-sm text-slate-500">
-                    Here is an overview of your workspace session and account
+                    Here is an overview of your workspace projects and session
                     status.
                   </p>
                 </div>
@@ -488,11 +740,27 @@ export function HomePage({ user, onUserUpdated, onLogout }: HomePageProps) {
                 </div>
               )}
 
-              {/* Row 1: KPI / Status Cards */}
               <section
                 aria-label="Workspace summary"
                 className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
               >
+                <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      Projects
+                    </span>
+                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+                      <FolderKanban className="h-4 w-4" />
+                    </div>
+                  </div>
+                  <p className="mt-3 text-xl font-semibold text-slate-900">
+                    {projects.length}
+                  </p>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Active memberships
+                  </p>
+                </div>
+
                 <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -515,7 +783,7 @@ export function HomePage({ user, onUserUpdated, onLogout }: HomePageProps) {
                     <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                       Session
                     </span>
-                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-50 text-sky-600">
                       <KeyRound className="h-4 w-4" />
                     </div>
                   </div>
@@ -530,7 +798,7 @@ export function HomePage({ user, onUserUpdated, onLogout }: HomePageProps) {
                 <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                      Account Status
+                      Account
                     </span>
                     <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-violet-50 text-violet-600">
                       <UserCheck className="h-4 w-4" />
@@ -543,114 +811,98 @@ export function HomePage({ user, onUserUpdated, onLogout }: HomePageProps) {
                     Member #{user.id}
                   </p>
                 </div>
-
-                <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                      Member Since
-                    </span>
-                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-50 text-sky-600">
-                      <Clock className="h-4 w-4" />
-                    </div>
-                  </div>
-                  <p className="mt-3 text-xl font-semibold text-slate-900">
-                    {new Date(user.created_at).toLocaleDateString()}
-                  </p>
-                  <p className="mt-1 text-xs text-slate-500">
-                    Workspace join date
-                  </p>
-                </div>
               </section>
 
-              {/* Row 2: 7 / 5 Asymmetric Split */}
               <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-                {/* Left Main Panel */}
                 <div className="rounded-2xl border border-slate-200 bg-white shadow-2xs lg:col-span-7">
                   <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
                     <div>
                       <h2 className="text-base font-semibold text-slate-900">
-                        Account Summary
+                        Recent Projects
                       </h2>
                       <p className="text-xs text-slate-500">
-                        Your current workspace profile and membership details
+                        Jump straight into a project workspace
                       </p>
                     </div>
-                    <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
-                      Verified
-                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('projects')}
+                      className="text-xs font-semibold text-indigo-600 hover:text-indigo-700"
+                    >
+                      View all
+                    </button>
                   </div>
 
-                  <dl className="divide-y divide-slate-100 px-6">
-                    <div className="flex items-center justify-between py-3.5 text-sm">
-                      <dt className="text-slate-500">Full name</dt>
-                      <dd className="font-medium text-slate-900">
-                        {user.full_name}
-                      </dd>
+                  {projects.length === 0 ? (
+                    <div className="p-6 text-sm text-slate-500">
+                      You have no projects yet. Create one using the New Project
+                      button above.
                     </div>
-                    <div className="flex items-center justify-between py-3.5 text-sm">
-                      <dt className="text-slate-500">Email address</dt>
-                      <dd className="font-medium text-slate-900">
-                        {user.email}
-                      </dd>
+                  ) : (
+                    <div className="divide-y divide-slate-100">
+                      {projects.slice(0, 5).map((proj) => (
+                        <button
+                          key={proj.id}
+                          type="button"
+                          onClick={() => openProject(proj.id)}
+                          className="flex w-full items-center justify-between px-6 py-3.5 text-left transition hover:bg-slate-50"
+                        >
+                          <div className="flex items-center gap-3">
+                            <span className="rounded bg-slate-900 px-2 py-0.5 font-mono text-xs font-semibold text-white">
+                              {proj.key}
+                            </span>
+                            <div>
+                              <p className="text-sm font-medium text-slate-900">
+                                {proj.name}
+                              </p>
+                              <p className="text-xs text-slate-500">
+                                {proj.member_count}{' '}
+                                {proj.member_count === 1 ? 'member' : 'members'}
+                              </p>
+                            </div>
+                          </div>
+                          <RoleBadge role={proj.my_role} />
+                        </button>
+                      ))}
                     </div>
-                    <div className="flex items-center justify-between py-3.5 text-sm">
-                      <dt className="text-slate-500">Member ID</dt>
-                      <dd className="font-mono text-slate-900">#{user.id}</dd>
-                    </div>
-                    <div className="flex items-center justify-between py-3.5 text-sm">
-                      <dt className="text-slate-500">Status</dt>
-                      <dd>
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
-                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                          {user.is_active ? 'Active' : 'Inactive'}
-                        </span>
-                      </dd>
-                    </div>
-                    <div className="flex items-center justify-between py-3.5 text-sm">
-                      <dt className="text-slate-500">Joined</dt>
-                      <dd className="tabular-nums text-slate-700">
-                        {new Date(user.created_at).toLocaleString()}
-                      </dd>
-                    </div>
-                  </dl>
+                  )}
                 </div>
 
-                {/* Right Side Panel */}
                 <div className="space-y-6 lg:col-span-5">
                   <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
                     <h2 className="text-base font-semibold text-slate-900">
-                      Workspace Access
+                      Account Summary
                     </h2>
-                    <p className="mt-1 text-xs text-slate-500">
-                      Available features in your account right now.
-                    </p>
-
-                    <ul className="mt-4 space-y-3">
-                      {[
-                        'Signed-in workspace dashboard',
-                        'Personal account profile view',
-                        'Automatic session renewal',
-                        'Instant sign-out across your session',
-                      ].map((item) => (
-                        <li
-                          key={item}
-                          className="flex items-start gap-2.5 text-xs text-slate-700"
-                        >
-                          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
-                          <span>{item}</span>
-                        </li>
-                      ))}
-                    </ul>
+                    <dl className="mt-4 divide-y divide-slate-100 text-sm">
+                      <div className="flex items-center justify-between py-2.5">
+                        <dt className="text-slate-500">Name</dt>
+                        <dd className="font-medium text-slate-900">
+                          {user.full_name}
+                        </dd>
+                      </div>
+                      <div className="flex items-center justify-between py-2.5">
+                        <dt className="text-slate-500">Email</dt>
+                        <dd className="font-medium text-slate-900">
+                          {user.email}
+                        </dd>
+                      </div>
+                      <div className="flex items-center justify-between py-2.5">
+                        <dt className="text-slate-500">Joined</dt>
+                        <dd className="text-slate-700">
+                          {new Date(user.created_at).toLocaleDateString()}
+                        </dd>
+                      </div>
+                    </dl>
                   </div>
 
                   <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-100/60 p-5">
                     <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-600">
-                      <FolderKanban className="h-3.5 w-3.5 text-slate-500" />
+                      <KanbanSquare className="h-3.5 w-3.5 text-slate-500" />
                       <span>Coming Soon</span>
                     </div>
                     <p className="mt-2 text-xs leading-relaxed text-slate-600">
-                      Projects, team roles, and issue boards will appear in the
-                      Planning sidebar as your workspace expands.
+                      Issue boards, tickets, and team activity streams will
+                      appear in the Planning section soon.
                     </p>
                   </div>
                 </div>
@@ -782,6 +1034,13 @@ export function HomePage({ user, onUserUpdated, onLogout }: HomePageProps) {
           )}
         </main>
       </div>
+
+      {showCreateModal && (
+        <CreateProjectModal
+          onClose={() => setShowCreateModal(false)}
+          onCreated={handleProjectCreated}
+        />
+      )}
     </div>
   )
 }
