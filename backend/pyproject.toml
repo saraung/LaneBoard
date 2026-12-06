@@ -5,9 +5,22 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
+    "argon2-cffi>=25.1.0",
+    "email-validator>=2.4.0",
     "fastapi>=0.165.2",
     "psycopg[binary]>=3.3.9",
     "pydantic-settings>=2.16.4",
+    "pyjwt>=2.15.1",
     "sqlalchemy>=2.1.10",
     "uvicorn>=0.55.0",
 ]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

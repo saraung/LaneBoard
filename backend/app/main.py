@@ -4,12 +4,15 @@ from contextlib import asynccontextmanager
 
 import anyio
 from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.api.routes.auth import router as auth_router
 from app.core.config import settings
 from app.db.database import check_db_connection, engine, get_db
+from app.db.init_db import init_db
 
 logger = logging.getLogger(__name__)
 
@@ -25,28 +28,39 @@ def _is_db_connected(db: Session) -> bool:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    """Verify database connectivity on startup and dispose engine on shutdown."""
+    """Verify database connectivity, initialize schema/seed on startup, and dispose on shutdown."""
     try:
         await anyio.to_thread.run_sync(check_db_connection)
-        logger.info("Database connection established.")
+        await anyio.to_thread.run_sync(init_db)
+        logger.info("Database connection established and schema initialized.")
     except SQLAlchemyError as exc:
-        logger.warning("Database connection check failed on startup: %s", exc)
+        logger.warning("Database initialization skipped on startup: %s", exc)
     yield
     engine.dispose()
 
 
 app = FastAPI(title=settings.PROJECT_NAME, lifespan=lifespan)
 
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.CORS_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(auth_router)
+
 
 @app.get("/")
-def health_check(db: Session = Depends(get_db)):
+def root_health_check(db: Session = Depends(get_db)):
     """Return API status and PostgreSQL connection state."""
     db_status = "connected" if _is_db_connected(db) else "disconnected"
     return {"status": "ok", "database": db_status}
 
 
 @app.get("/health")
-def health_strict(db: Session = Depends(get_db)):
+def health_check(db: Session = Depends(get_db)):
     """Verify application and PostgreSQL database connectivity."""
     if not _is_db_connected(db):
         raise HTTPException(

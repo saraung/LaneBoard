@@ -23,6 +23,8 @@ services:
     restart: unless-stopped
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-laneboard}:${POSTGRES_PASSWORD:-laneboard}@db:5432/${POSTGRES_DB:-laneboard}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev-change-this-secret-key-at-least-32-bytes}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
     ports:
       - "${BACKEND_PORT:-8000}:8000"
     depends_on:

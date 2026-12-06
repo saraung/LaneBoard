@@ -1,0 +1,200 @@
+import type {
+  HealthResponse,
+  LoginResponse,
+  TokenPairResponse,
+  User,
+} from '../types/auth'
+
+const API_BASE_URL = (
+  import.meta.env.VITE_API_URL || 'http://localhost:8000'
+).replace(/\/+$/, '')
+
+const ACCESS_TOKEN_KEY = 'laneboard_access_token'
+const REFRESH_TOKEN_KEY = 'laneboard_refresh_token'
+
+export class ApiError extends Error {
+  status: number
+  detail: string
+
+  constructor(status: number, detail: string) {
+    super(detail)
+    this.name = 'ApiError'
+    this.status = status
+    this.detail = detail
+  }
+}
+
+type RequestOptions = RequestInit & {
+  skipAuth?: boolean
+}
+
+let onSessionExpired: (() => void) | null = null
+let refreshInFlight: Promise<boolean> | null = null
+
+export function setSessionExpiredHandler(handler: (() => void) | null): void {
+  onSessionExpired = handler
+}
+
+export function getAccessToken(): string | null {
+  return localStorage.getItem(ACCESS_TOKEN_KEY)
+}
+
+export function getRefreshToken(): string | null {
+  return localStorage.getItem(REFRESH_TOKEN_KEY)
+}
+
+export function setTokens(accessToken: string, refreshToken: string): void {
+  localStorage.setItem(ACCESS_TOKEN_KEY, accessToken)
+  localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken)
+}
+
+export function clearTokens(): void {
+  localStorage.removeItem(ACCESS_TOKEN_KEY)
+  localStorage.removeItem(REFRESH_TOKEN_KEY)
+}
+
+async function parseErrorDetail(response: Response): Promise<string> {
+  try {
+    const body = (await response.json()) as { detail?: unknown }
+    if (typeof body.detail === 'string') {
+      return body.detail
+    }
+    if (Array.isArray(body.detail) && body.detail.length > 0) {
+      const first = body.detail[0] as { msg?: string }
+      if (typeof first?.msg === 'string') {
+        return first.msg
+      }
+    }
+  } catch {
+    // Response body is not JSON; fall back to status text.
+  }
+  return response.statusText || `Request failed with status ${response.status}`
+}
+
+async function performRefresh(): Promise<boolean> {
+  const refreshToken = getRefreshToken()
+  if (!refreshToken) {
+    clearTokens()
+    return false
+  }
+
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/auth/refresh`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh_token: refreshToken }),
+    })
+
+    if (!response.ok) {
+      clearTokens()
+      return false
+    }
+
+    const data = (await response.json()) as TokenPairResponse
+    setTokens(data.access_token, data.refresh_token)
+    return true
+  } catch {
+    return false
+  }
+}
+
+async function refreshSession(): Promise<boolean> {
+  if (!refreshInFlight) {
+    refreshInFlight = performRefresh().finally(() => {
+      refreshInFlight = null
+    })
+  }
+  return refreshInFlight
+}
+
+async function executeRequest(
+  path: string,
+  options: RequestOptions,
+): Promise<Response> {
+  const headers = new Headers(options.headers)
+  if (!headers.has('Content-Type') && options.body) {
+    headers.set('Content-Type', 'application/json')
+  }
+
+  if (!options.skipAuth) {
+    const token = getAccessToken()
+    if (token) {
+      headers.set('Authorization', `Bearer ${token}`)
+    }
+  }
+
+  try {
+    return await fetch(`${API_BASE_URL}${path}`, {
+      ...options,
+      headers,
+    })
+  } catch {
+    throw new ApiError(
+      0,
+      'Unable to reach the server. Make sure the backend is running.',
+    )
+  }
+}
+
+export async function apiRequest<T>(
+  path: string,
+  options: RequestOptions = {},
+): Promise<T> {
+  let response = await executeRequest(path, options)
+
+  if (response.status === 401 && !options.skipAuth) {
+    const refreshed = await refreshSession()
+    if (refreshed) {
+      response = await executeRequest(path, options)
+    } else {
+      clearTokens()
+      onSessionExpired?.()
+    }
+  }
+
+  if (!response.ok) {
+    const detail = await parseErrorDetail(response)
+    throw new ApiError(response.status, detail)
+  }
+
+  if (response.status === 204) {
+    return undefined as T
+  }
+
+  return (await response.json()) as T
+}
+
+export const authApi = {
+  async login(email: string, password: string): Promise<LoginResponse> {
+    const data = await apiRequest<LoginResponse>('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+      skipAuth: true,
+    })
+    setTokens(data.access_token, data.refresh_token)
+    return data
+  },
+
+  me(): Promise<User> {
+    return apiRequest<User>('/api/auth/me')
+  },
+
+  async logout(): Promise<void> {
+    const refreshToken = getRefreshToken()
+    try {
+      await apiRequest<{ detail: string }>('/api/auth/logout', {
+        method: 'POST',
+        body: JSON.stringify({ refresh_token: refreshToken }),
+        skipAuth: true,
+      })
+    } finally {
+      clearTokens()
+    }
+  },
+}
+
+export const healthApi = {
+  check(): Promise<HealthResponse> {
+    return apiRequest<HealthResponse>('/health', { skipAuth: true })
+  },
+}
