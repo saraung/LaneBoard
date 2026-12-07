@@ -1,4 +1,4 @@
-from sqlalchemy import select
+from sqlalchemy import inspect, select, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from app import models  # noqa: F401 - ensures SQLAlchemy registers all models
@@ -28,8 +28,24 @@ def seed_demo_user(db: Session) -> None:
     db.commit()
 
 
+def _ensure_stage3_columns() -> None:
+    """Add Stage 3 columns when running against an existing Stage 2 database."""
+    inspector = inspect(engine)
+    if "projects" not in inspector.get_table_names():
+        return
+    columns = {col["name"] for col in inspector.get_columns("projects")}
+    if "next_ticket_number" not in columns:
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    "ALTER TABLE projects ADD COLUMN next_ticket_number INTEGER NOT NULL DEFAULT 0"
+                )
+            )
+
+
 def init_db(session_factory: sessionmaker[Session] = SessionLocal) -> None:
-    """Create database tables and seed initial Stage 1 data."""
+    """Create database tables and seed initial data."""
+    _ensure_stage3_columns()
     Base.metadata.create_all(bind=engine)
     with session_factory() as db:
         seed_demo_user(db)

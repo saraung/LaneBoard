@@ -12,6 +12,12 @@ import type {
   ProjectRole,
   UpdateProjectPayload,
 } from '../types/projects'
+import type {
+  CreateTicketPayload,
+  Subtask,
+  Ticket,
+  UpdateTicketPayload,
+} from '../types/tickets'
 
 const API_BASE_URL = (
   import.meta.env.VITE_API_URL || 'http://localhost:8000'
@@ -262,5 +268,84 @@ export const projectsApi = {
     return apiRequest<void>(`/api/projects/${projectId}/members/${userId}`, {
       method: 'DELETE',
     })
+  },
+}
+
+export const ticketsApi = {
+  list(projectId: number): Promise<Ticket[]> {
+    return apiRequest<Ticket[]>(`/api/projects/${projectId}/tickets`)
+  },
+
+  create(projectId: number, payload: CreateTicketPayload): Promise<Ticket> {
+    return apiRequest<Ticket>(`/api/projects/${projectId}/tickets`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  get(projectId: number, ticketId: number): Promise<Ticket> {
+    return apiRequest<Ticket>(`/api/projects/${projectId}/tickets/${ticketId}`)
+  },
+
+  update(
+    projectId: number,
+    ticketId: number,
+    payload: UpdateTicketPayload,
+  ): Promise<Ticket> {
+    return apiRequest<Ticket>(
+      `/api/projects/${projectId}/tickets/${ticketId}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      },
+    )
+  },
+
+  remove(projectId: number, ticketId: number): Promise<void> {
+    return apiRequest<void>(`/api/projects/${projectId}/tickets/${ticketId}`, {
+      method: 'DELETE',
+    })
+  },
+
+  createSubtask(
+    projectId: number,
+    ticketId: number,
+    title: string,
+  ): Promise<Subtask> {
+    return apiRequest<Subtask>(
+      `/api/projects/${projectId}/tickets/${ticketId}/subtasks`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ title }),
+      },
+    )
+  },
+
+  updateSubtask(
+    projectId: number,
+    ticketId: number,
+    subtaskId: number,
+    payload: { title?: string; is_done?: boolean },
+  ): Promise<Subtask> {
+    return apiRequest<Subtask>(
+      `/api/projects/${projectId}/tickets/${ticketId}/subtasks/${subtaskId}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      },
+    )
+  },
+
+  deleteSubtask(
+    projectId: number,
+    ticketId: number,
+    subtaskId: number,
+  ): Promise<void> {
+    return apiRequest<void>(
+      `/api/projects/${projectId}/tickets/${ticketId}/subtasks/${subtaskId}`,
+      {
+        method: 'DELETE',
+      },
+    )
   },
 }

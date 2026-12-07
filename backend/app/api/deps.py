@@ -69,3 +69,15 @@ def require_project_admin(
             detail="Project admin permission required",
         )
     return membership
+
+
+def require_project_editor(
+    membership: ProjectMember = Depends(get_project_membership),
+) -> ProjectMember:
+    """Ensure the authenticated project member can mutate tickets (admin or member)."""
+    if membership.role not in (ProjectRole.ADMIN.value, ProjectRole.MEMBER.value):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Viewer role is read-only",
+        )
+    return membership

@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import DateTime, Integer, String, Text, func
+from sqlalchemy import DateTime, Integer, String, Text, func, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.database import Base
@@ -20,6 +20,12 @@ class Project(Base):
         default="",
         server_default="",
     )
+    next_ticket_number: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=0,
+        server_default=text("0"),
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
@@ -28,6 +34,11 @@ class Project(Base):
 
     members = relationship(
         "ProjectMember",
+        back_populates="project",
+        cascade="all, delete-orphan",
+    )
+    tickets = relationship(
+        "Ticket",
         back_populates="project",
         cascade="all, delete-orphan",
     )

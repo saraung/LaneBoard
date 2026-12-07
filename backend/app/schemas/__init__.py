@@ -14,6 +14,15 @@ from app.schemas.project import (
     ProjectResponse,
     ProjectUpdateRequest,
 )
+from app.schemas.ticket import (
+    SubtaskCreateRequest,
+    SubtaskResponse,
+    SubtaskUpdateRequest,
+    TicketCreateRequest,
+    TicketResponse,
+    TicketUpdateRequest,
+    TicketUserSummary,
+)
 
 __all__ = [
     "LoginRequest",
@@ -26,6 +35,13 @@ __all__ = [
     "ProjectResponse",
     "ProjectUpdateRequest",
     "RefreshRequest",
+    "SubtaskCreateRequest",
+    "SubtaskResponse",
+    "SubtaskUpdateRequest",
+    "TicketCreateRequest",
+    "TicketResponse",
+    "TicketUpdateRequest",
+    "TicketUserSummary",
     "TokenPairResponse",
     "UserResponse",
 ]
