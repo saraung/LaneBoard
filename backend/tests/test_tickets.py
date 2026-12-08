@@ -145,7 +145,8 @@ def test_ticket_crud_and_assignee_validation(client, db_session):
         headers=_auth_headers(member),
     )
     assert list_res.status_code == 200
-    assert [t["key"] for t in list_res.json()] == ["PAY-1"]
+    assert list_res.json()["total"] == 1
+    assert [t["key"] for t in list_res.json()["items"]] == ["PAY-1"]
 
     get_res = client.get(
         f"/api/projects/{project_id}/tickets/{ticket['id']}",
@@ -153,6 +154,21 @@ def test_ticket_crud_and_assignee_validation(client, db_session):
     )
     assert get_res.status_code == 200
     assert get_res.json()["key"] == "PAY-1"
+
+    by_key_res = client.get(
+        f"/api/projects/{project_id}/tickets/by-key/pay-1",
+        headers=_auth_headers(member),
+    )
+    assert by_key_res.status_code == 200
+    assert by_key_res.json()["id"] == ticket["id"]
+
+    assert (
+        client.get(
+            f"/api/projects/{project_id}/tickets/by-key/PAY-999",
+            headers=_auth_headers(member),
+        ).status_code
+        == 404
+    )
 
     # Clear assignee via PATCH
     patch_res = client.patch(

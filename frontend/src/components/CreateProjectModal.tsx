@@ -60,18 +60,18 @@ export function CreateProjectModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="create-project-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#1E1714]/60 p-4 backdrop-blur-xs"
     >
-      <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white shadow-xl">
-        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+      <div className="w-full max-w-lg rounded-2xl border border-[#E7E0D6] bg-white shadow-xl">
+        <div className="flex items-center justify-between border-b border-[#E7E0D6] px-6 py-4">
           <div>
             <h2
               id="create-project-title"
-              className="text-lg font-semibold text-slate-900"
+              className="text-lg font-semibold text-[#231A16]"
             >
               Create Project
             </h2>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-[#6E6259]">
               You will be added automatically as project admin.
             </p>
           </div>
@@ -79,7 +79,7 @@ export function CreateProjectModal({
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
+            className="rounded-lg p-1.5 text-[#6E6259] transition hover:bg-[#F3EDE4] hover:text-[#231A16]"
           >
             <X className="h-4 w-4" />
           </button>
@@ -89,9 +89,9 @@ export function CreateProjectModal({
           {error && (
             <div
               role="alert"
-              className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700"
+              className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700"
             >
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
               <span>{error}</span>
             </div>
           )}
@@ -100,7 +100,7 @@ export function CreateProjectModal({
             <div className="sm:col-span-2">
               <label
                 htmlFor="project-name"
-                className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600"
+                className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-[#6E6259]"
               >
                 Project Name
               </label>
@@ -110,14 +110,14 @@ export function CreateProjectModal({
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Payments Core"
-                className="block w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"
+                className="block w-full rounded-xl border border-[#E7E0D6] px-3.5 py-2 text-sm text-[#231A16] placeholder-[#9C8E83] outline-none transition focus:border-[#C2593F] focus:ring-4 focus:ring-[#C2593F]/15"
               />
             </div>
 
             <div>
               <label
                 htmlFor="project-key"
-                className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600"
+                className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-[#6E6259]"
               >
                 Key
               </label>
@@ -128,7 +128,7 @@ export function CreateProjectModal({
                 value={key}
                 onChange={(e) => setKey(e.target.value.toUpperCase())}
                 placeholder="PAY"
-                className="block w-full rounded-xl border border-slate-300 px-3.5 py-2 font-mono text-sm uppercase text-slate-900 placeholder-slate-400 outline-none transition focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"
+                className="block w-full rounded-xl border border-[#E7E0D6] px-3.5 py-2 font-mono text-sm uppercase text-[#231A16] placeholder-[#9C8E83] outline-none transition focus:border-[#C2593F] focus:ring-4 focus:ring-[#C2593F]/15"
               />
             </div>
           </div>
@@ -136,7 +136,7 @@ export function CreateProjectModal({
           <div>
             <label
               htmlFor="project-description"
-              className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600"
+              className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-[#6E6259]"
             >
               Description
             </label>
@@ -146,22 +146,22 @@ export function CreateProjectModal({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Optional summary of this project's scope..."
-              className="block w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"
+              className="block w-full rounded-xl border border-[#E7E0D6] px-3.5 py-2 text-sm text-[#231A16] placeholder-[#9C8E83] outline-none transition focus:border-[#C2593F] focus:ring-4 focus:ring-[#C2593F]/15"
             />
           </div>
 
-          <div className="flex items-center justify-end gap-2.5 border-t border-slate-100 pt-4">
+          <div className="flex items-center justify-end gap-2.5 border-t border-[#E7E0D6] pt-4">
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+              className="rounded-xl border border-[#E7E0D6] bg-white px-4 py-2 text-xs font-semibold text-[#231A16] transition hover:bg-[#F3EDE4]"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-indigo-600/20 transition hover:bg-indigo-700 disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#C2593F] px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-[#C2593F]/20 transition hover:bg-[#A84830] disabled:opacity-60"
             >
               {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               <span>{submitting ? 'Creating...' : 'Create Project'}</span>

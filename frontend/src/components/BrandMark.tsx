@@ -8,7 +8,7 @@ export function BrandMark({ size = 'md' }: BrandMarkProps) {
 
   return (
     <div
-      className={`flex shrink-0 items-center justify-center bg-gradient-to-br from-indigo-500 to-blue-600 text-white shadow-sm shadow-indigo-500/25 ${dimensions}`}
+      className={`flex shrink-0 items-center justify-center bg-gradient-to-br from-[#C2593F] to-[#9E3F28] text-white shadow-sm shadow-[#C2593F]/25 ${dimensions}`}
     >
       <svg
         viewBox="0 0 24 24"

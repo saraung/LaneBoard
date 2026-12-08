@@ -5,22 +5,22 @@ import type {
 } from '../types/tickets'
 
 const TYPE_STYLES: Record<TicketType, string> = {
-  Task: 'border-sky-200 bg-sky-50 text-sky-700',
+  Task: 'border-stone-300 bg-stone-100 text-stone-700',
   Bug: 'border-rose-200 bg-rose-50 text-rose-700',
-  Story: 'border-emerald-200 bg-emerald-50 text-emerald-700',
+  Story: 'border-teal-200 bg-teal-50 text-teal-800',
 }
 
 const PRIORITY_STYLES: Record<TicketPriority, string> = {
-  Low: 'border-slate-200 bg-slate-100 text-slate-600',
-  Medium: 'border-amber-200 bg-amber-50 text-amber-700',
-  High: 'border-red-200 bg-red-50 text-red-700',
+  Low: 'border-[#E7E0D6] bg-[#F3EDE4] text-[#6E6259]',
+  Medium: 'border-amber-200 bg-amber-50 text-amber-800',
+  High: 'border-rose-200 bg-rose-50 text-rose-700',
 }
 
 const STATUS_STYLES: Record<TicketStatus, string> = {
-  'To Do': 'border-slate-200 bg-slate-100 text-slate-700',
-  'In Progress': 'border-indigo-200 bg-indigo-50 text-indigo-700',
-  'In Review': 'border-amber-200 bg-amber-50 text-amber-700',
-  Done: 'border-emerald-200 bg-emerald-50 text-emerald-700',
+  'To Do': 'border-[#E7E0D6] bg-[#F3EDE4] text-[#4A3E37]',
+  'In Progress': 'border-[#B8D0DF] bg-[#EFF6FA] text-[#2A5570]',
+  'In Review': 'border-amber-200 bg-amber-50 text-amber-800',
+  Done: 'border-emerald-200 bg-emerald-50 text-emerald-800',
 }
 
 export function TicketTypeBadge({ type }: { type: TicketType }) {

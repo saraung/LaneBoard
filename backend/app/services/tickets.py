@@ -1,8 +1,17 @@
 from datetime import UTC, date, datetime
 
-from sqlalchemy import select, update
-from sqlalchemy.orm import Session
+from sqlalchemy import (
+    case,
+    exists,
+    func,
+    literal_column,
+    or_,
+    select,
+    update,
+)
+from sqlalchemy.orm import Session, joinedload, selectinload
 
+from app.models.activity_log import ActivityLog
 from app.models.project import Project
 from app.models.project_member import ProjectMember, ProjectRole
 from app.models.subtask import Subtask
@@ -15,6 +24,7 @@ from app.models.ticket import (
     VALID_TICKET_STATUSES,
     VALID_TICKET_TYPES,
 )
+from app.models.user import User
 
 ALLOWED_STATUS_TRANSITIONS: dict[TicketStatus, frozenset[TicketStatus]] = {
     TicketStatus.TODO: frozenset({TicketStatus.IN_PROGRESS}),
@@ -26,6 +36,18 @@ ALLOWED_STATUS_TRANSITIONS: dict[TicketStatus, frozenset[TicketStatus]] = {
     ),
     TicketStatus.DONE: frozenset({TicketStatus.IN_REVIEW}),
 }
+
+ALLOWED_SORT_FIELDS: frozenset[str] = frozenset(
+    {
+        "created_at",
+        "updated_at",
+        "due_date",
+        "priority",
+        "ticket_number",
+        "status",
+        "title",
+    }
+)
 
 
 class WorkflowError(ValueError):
@@ -126,6 +148,44 @@ def validate_status_transition(
             )
 
 
+def record_activity(
+    db: Session,
+    *,
+    ticket_id: int,
+    actor_id: int,
+    field_name: str,
+    old_value: str | None,
+    new_value: str | None,
+) -> ActivityLog:
+    """Add an ActivityLog entry to the current session (caller commits)."""
+    entry = ActivityLog(
+        ticket_id=ticket_id,
+        actor_id=actor_id,
+        field_name=field_name,
+        old_value=old_value,
+        new_value=new_value,
+    )
+    db.add(entry)
+    return entry
+
+
+def _format_assignee_name(db: Session, user_id: int | None) -> str:
+    if user_id is None:
+        return "Unassigned"
+    user = db.get(User, user_id)
+    return user.full_name if user is not None else f"User #{user_id}"
+
+
+def _format_labels(labels: list[str] | None) -> str | None:
+    if not labels:
+        return None
+    return ", ".join(labels)
+
+
+def _format_date(value: date | None) -> str | None:
+    return value.isoformat() if value is not None else None
+
+
 def create_ticket(
     db: Session,
     *,
@@ -181,6 +241,17 @@ def create_ticket(
         version=1,
     )
     db.add(ticket)
+    db.flush()
+
+    record_activity(
+        db,
+        ticket_id=ticket.id,
+        actor_id=reporter_id,
+        field_name="created",
+        old_value=None,
+        new_value=ticket.key,
+    )
+
     db.commit()
     db.refresh(ticket)
     return ticket
@@ -191,6 +262,7 @@ def update_ticket_with_lock(
     *,
     ticket: Ticket,
     expected_version: int,
+    actor_id: int,
     actor_role: str,
     fields_set: set[str],
     title: str | None = None,
@@ -202,28 +274,40 @@ def update_ticket_with_lock(
     labels: list[str] | None = None,
     due_date: date | None = None,
 ) -> Ticket:
-    """Update a ticket using workflow enforcement and optimistic locking."""
+    """Update a ticket using workflow enforcement, optimistic locking, and activity logging."""
     if ticket.version != expected_version:
         raise StaleVersionError(
             "Ticket was modified by another user. Reload the latest version and try again."
         )
 
     updates: dict[str, object] = {}
+    changes: list[tuple[str, str | None, str | None]] = []
 
     if "title" in fields_set:
         clean_title = (title or "").strip()
         if not clean_title:
             raise WorkflowError("Ticket title cannot be empty.")
+        if clean_title != ticket.title:
+            changes.append(("title", ticket.title, clean_title))
         updates["title"] = clean_title
 
     if "description" in fields_set:
-        updates["description"] = (description or "").strip()
+        clean_desc = (description or "").strip()
+        if clean_desc != ticket.description:
+            changes.append(("description", ticket.description or None, clean_desc or None))
+        updates["description"] = clean_desc
 
     if "type" in fields_set and ticket_type is not None:
-        updates["type"] = validate_ticket_type(ticket_type).value
+        validated_type = validate_ticket_type(ticket_type).value
+        if validated_type != ticket.type:
+            changes.append(("type", ticket.type, validated_type))
+        updates["type"] = validated_type
 
     if "priority" in fields_set and priority is not None:
-        updates["priority"] = validate_ticket_priority(priority).value
+        validated_priority = validate_ticket_priority(priority).value
+        if validated_priority != ticket.priority:
+            changes.append(("priority", ticket.priority, validated_priority))
+        updates["priority"] = validated_priority
 
     if "status" in fields_set and status is not None:
         next_status = validate_ticket_status(status)
@@ -233,6 +317,8 @@ def update_ticket_with_lock(
             next_status=next_status,
             actor_role=actor_role,
         )
+        if next_status.value != ticket.status:
+            changes.append(("status", ticket.status, next_status.value))
         updates["status"] = next_status.value
 
     if "assignee_id" in fields_set:
@@ -241,12 +327,37 @@ def update_ticket_with_lock(
             project_id=ticket.project_id,
             assignee_id=assignee_id,
         )
+        if assignee_id != ticket.assignee_id:
+            changes.append(
+                (
+                    "assignee",
+                    _format_assignee_name(db, ticket.assignee_id),
+                    _format_assignee_name(db, assignee_id),
+                )
+            )
         updates["assignee_id"] = assignee_id
 
     if "labels" in fields_set:
-        updates["labels"] = normalize_labels(labels)
+        normalized_labels = normalize_labels(labels)
+        if normalized_labels != list(ticket.labels or []):
+            changes.append(
+                (
+                    "labels",
+                    _format_labels(ticket.labels),
+                    _format_labels(normalized_labels),
+                )
+            )
+        updates["labels"] = normalized_labels
 
     if "due_date" in fields_set:
+        if due_date != ticket.due_date:
+            changes.append(
+                (
+                    "due_date",
+                    _format_date(ticket.due_date),
+                    _format_date(due_date),
+                )
+            )
         updates["due_date"] = due_date
 
     updates["version"] = expected_version + 1
@@ -267,7 +378,136 @@ def update_ticket_with_lock(
             "Ticket was modified by another user. Reload the latest version and try again."
         )
 
+    for field_name, old_val, new_val in changes:
+        record_activity(
+            db,
+            ticket_id=ticket.id,
+            actor_id=actor_id,
+            field_name=field_name,
+            old_value=old_val,
+            new_value=new_val,
+        )
+
     db.commit()
     db.expire(ticket)
     db.refresh(ticket)
     return ticket
+
+
+def list_filtered_tickets(
+    db: Session,
+    *,
+    project_id: int,
+    status: str | None = None,
+    assignee_id: int | None = None,
+    priority: str | None = None,
+    ticket_type: str | None = None,
+    label: str | None = None,
+    due_date_from: date | None = None,
+    due_date_to: date | None = None,
+    q: str | None = None,
+    sort_by: str = "ticket_number",
+    sort_dir: str = "desc",
+    page: int = 1,
+    page_size: int = 20,
+) -> tuple[list[Ticket], int]:
+    """Query project tickets with parameterized AND filters, sorting, and pagination."""
+    filters = [Ticket.project_id == project_id]
+
+    if status is not None and status.strip():
+        filters.append(Ticket.status == validate_ticket_status(status.strip()).value)
+
+    if priority is not None and priority.strip():
+        filters.append(
+            Ticket.priority == validate_ticket_priority(priority.strip()).value
+        )
+
+    if ticket_type is not None and ticket_type.strip():
+        filters.append(Ticket.type == validate_ticket_type(ticket_type.strip()).value)
+
+    if assignee_id is not None:
+        filters.append(Ticket.assignee_id == assignee_id)
+
+    if label is not None and label.strip():
+        clean_label = label.strip()
+        dialect_name = db.get_bind().dialect.name
+        if dialect_name == "postgresql":
+            filters.append(Ticket.labels.contains([clean_label]))
+        else:
+            json_items = func.json_each(Ticket.labels).table_valued("value")
+            filters.append(
+                exists(
+                    select(1)
+                    .select_from(json_items)
+                    .where(literal_column("value") == clean_label)
+                )
+            )
+
+    if due_date_from is not None and due_date_to is not None:
+        if due_date_from > due_date_to:
+            raise WorkflowError("due_date_from cannot be after due_date_to.")
+
+    if due_date_from is not None:
+        filters.append(Ticket.due_date >= due_date_from)
+
+    if due_date_to is not None:
+        filters.append(Ticket.due_date <= due_date_to)
+
+    if q is not None and q.strip():
+        escaped = (
+            q.strip()
+            .replace("\\", "\\\\")
+            .replace("%", "\\%")
+            .replace("_", "\\_")
+        )
+        pattern = f"%{escaped}%"
+        filters.append(
+            or_(
+                Ticket.title.ilike(pattern, escape="\\"),
+                Ticket.description.ilike(pattern, escape="\\"),
+            )
+        )
+
+    if sort_by not in ALLOWED_SORT_FIELDS:
+        raise WorkflowError(
+            f"sort_by must be one of: {', '.join(sorted(ALLOWED_SORT_FIELDS))}."
+        )
+    if sort_dir not in ("asc", "desc"):
+        raise WorkflowError("sort_dir must be 'asc' or 'desc'.")
+
+    total = int(
+        db.scalar(select(func.count(Ticket.id)).where(*filters)) or 0
+    )
+
+    if sort_by == "priority":
+        sort_expr = case(
+            {
+                TicketPriority.LOW.value: 1,
+                TicketPriority.MEDIUM.value: 2,
+                TicketPriority.HIGH.value: 3,
+            },
+            value=Ticket.priority,
+            else_=0,
+        )
+    else:
+        sort_expr = getattr(Ticket, sort_by)
+
+    ordered = sort_expr.asc() if sort_dir == "asc" else sort_expr.desc()
+    if sort_by == "due_date":
+        ordered = ordered.nulls_last()
+
+    offset = (page - 1) * page_size
+    tickets = db.scalars(
+        select(Ticket)
+        .options(
+            selectinload(Ticket.subtasks),
+            joinedload(Ticket.assignee),
+            joinedload(Ticket.reporter),
+        )
+        .where(*filters)
+        .order_by(ordered, Ticket.id.desc())
+        .offset(offset)
+        .limit(page_size)
+    ).unique()
+
+    return list(tickets), total

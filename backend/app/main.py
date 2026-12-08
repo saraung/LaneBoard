@@ -3,10 +3,11 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 import anyio
-from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from sqlalchemy import text
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import OperationalError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.api.routes.auth import router as auth_router
@@ -54,6 +55,19 @@ app.add_middleware(
 app.include_router(auth_router)
 app.include_router(projects_router)
 app.include_router(tickets_router)
+
+
+@app.exception_handler(OperationalError)
+def database_operational_error_handler(
+    _request: Request, _exc: OperationalError
+) -> JSONResponse:
+    """Return a clear 503 response instead of a 500 traceback when DB is down."""
+    return JSONResponse(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        content={
+            "detail": "Database unavailable. Make sure PostgreSQL is running (docker compose up -d db)."
+        },
+    )
 
 
 @app.get("/")

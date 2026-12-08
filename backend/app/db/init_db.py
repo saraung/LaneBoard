@@ -43,10 +43,57 @@ def _ensure_stage3_columns() -> None:
             )
 
 
+def _ensure_stage4_indexes() -> None:
+    """Create Stage 4 ticket indexes on existing databases if not yet present."""
+    inspector = inspect(engine)
+    if "tickets" not in inspector.get_table_names():
+        return
+
+    existing_indexes = {idx["name"] for idx in inspector.get_indexes("tickets")}
+    statements = [
+        ("ix_tickets_project_ticket_number", "CREATE INDEX IF NOT EXISTS ix_tickets_project_ticket_number ON tickets (project_id, ticket_number)"),
+        ("ix_tickets_project_status", "CREATE INDEX IF NOT EXISTS ix_tickets_project_status ON tickets (project_id, status)"),
+        ("ix_tickets_project_assignee", "CREATE INDEX IF NOT EXISTS ix_tickets_project_assignee ON tickets (project_id, assignee_id)"),
+        ("ix_tickets_project_priority", "CREATE INDEX IF NOT EXISTS ix_tickets_project_priority ON tickets (project_id, priority)"),
+        ("ix_tickets_project_type", "CREATE INDEX IF NOT EXISTS ix_tickets_project_type ON tickets (project_id, type)"),
+        ("ix_tickets_project_due_date", "CREATE INDEX IF NOT EXISTS ix_tickets_project_due_date ON tickets (project_id, due_date)"),
+        ("ix_tickets_project_created_at", "CREATE INDEX IF NOT EXISTS ix_tickets_project_created_at ON tickets (project_id, created_at)"),
+        ("ix_tickets_project_updated_at", "CREATE INDEX IF NOT EXISTS ix_tickets_project_updated_at ON tickets (project_id, updated_at)"),
+    ]
+    with engine.begin() as conn:
+        for name, ddl in statements:
+            if name not in existing_indexes:
+                conn.execute(text(ddl))
+        if engine.dialect.name == "postgresql":
+            if "ix_tickets_labels_gin" not in existing_indexes:
+                conn.execute(
+                    text(
+                        "CREATE INDEX IF NOT EXISTS ix_tickets_labels_gin ON tickets USING gin (labels)"
+                    )
+                )
+            try:
+                conn.execute(text("CREATE EXTENSION IF NOT EXISTS pg_trgm"))
+                conn.execute(
+                    text(
+                        "CREATE INDEX IF NOT EXISTS ix_tickets_title_trgm ON tickets USING gin (title gin_trgm_ops)"
+                    )
+                )
+                conn.execute(
+                    text(
+                        "CREATE INDEX IF NOT EXISTS ix_tickets_description_trgm ON tickets USING gin (description gin_trgm_ops)"
+                    )
+                )
+            except Exception:
+                # Extension privileges may be restricted in some environments;
+                # composite B-tree indexes still cover project-scoped queries.
+                pass
+
+
 def init_db(session_factory: sessionmaker[Session] = SessionLocal) -> None:
     """Create database tables and seed initial data."""
     _ensure_stage3_columns()
     Base.metadata.create_all(bind=engine)
+    _ensure_stage4_indexes()
     with session_factory() as db:
         seed_demo_user(db)
 

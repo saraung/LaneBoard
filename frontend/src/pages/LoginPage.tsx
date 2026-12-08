@@ -91,14 +91,14 @@ export function LoginPage({ onSuccess, sessionNotice }: LoginPageProps) {
   return (
     <div className="grid min-h-screen lg:grid-cols-12">
       {/* Left Brand Showcase Panel */}
-      <aside className="relative hidden flex-col justify-between overflow-hidden bg-slate-950 p-10 text-white lg:col-span-5 lg:flex xl:p-14">
+      <aside className="relative hidden flex-col justify-between overflow-hidden bg-[#1E1714] p-10 text-white lg:col-span-5 lg:flex xl:p-14">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(99,102,241,0.22),transparent_48%),radial-gradient(circle_at_bottom_right,rgba(37,99,235,0.18),transparent_45%)]"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(194,89,63,0.24),transparent_50%),radial-gradient(circle_at_bottom_right,rgba(168,72,48,0.18),transparent_48%)]"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-[0.06]"
+          className="pointer-events-none absolute inset-0 opacity-[0.05]"
           style={{
             backgroundImage:
               'linear-gradient(to right, #fff 1px, transparent 1px), linear-gradient(to bottom, #fff 1px, transparent 1px)',
@@ -115,14 +115,14 @@ export function LoginPage({ onSuccess, sessionNotice }: LoginPageProps) {
 
         <div className="relative z-10 my-auto space-y-8 py-8">
           <div className="space-y-3">
-            <p className="inline-flex items-center gap-1.5 rounded-full border border-indigo-400/25 bg-indigo-500/10 px-3 py-1 text-xs font-medium text-indigo-300">
+            <p className="inline-flex items-center gap-1.5 rounded-full border border-[#C2593F]/35 bg-[#C2593F]/15 px-3 py-1 text-xs font-medium text-[#F2A995]">
               <Sparkles className="h-3.5 w-3.5" />
               Team Issue Tracking
             </p>
             <h2 className="text-3xl font-semibold leading-tight tracking-tight text-white xl:text-4xl">
               Plan clearly. Ship predictably.
             </h2>
-            <p className="max-w-md text-sm leading-relaxed text-slate-400">
+            <p className="max-w-md text-sm leading-relaxed text-[#C7B9AE]">
               Organize team workflows, keep priorities visible, and move work
               smoothly from backlog to done in one calm workspace.
             </p>
@@ -136,40 +136,40 @@ export function LoginPage({ onSuccess, sessionNotice }: LoginPageProps) {
                 <span className="h-2.5 w-2.5 rounded-full bg-amber-400/80" />
                 <span className="h-2.5 w-2.5 rounded-full bg-emerald-400/80" />
               </div>
-              <span className="text-[11px] font-medium text-slate-400">
+              <span className="text-[11px] font-medium text-[#B8ABA1]">
                 Workspace Preview
               </span>
             </div>
 
             <div className="space-y-2.5">
-              <div className="flex items-center justify-between rounded-lg border border-white/10 bg-slate-900/70 px-3.5 py-2.5">
+              <div className="flex items-center justify-between rounded-lg border border-white/10 bg-[#2A201C]/80 px-3.5 py-2.5">
                 <div className="flex items-center gap-2.5">
-                  <Kanban className="h-4 w-4 text-indigo-400" />
-                  <span className="text-xs font-medium text-slate-200">
+                  <Kanban className="h-4 w-4 text-[#E8846B]" />
+                  <span className="text-xs font-medium text-[#F5EFEA]">
                     Structured lanes for every team
                   </span>
                 </div>
-                <span className="rounded bg-indigo-500/15 px-1.5 py-0.5 text-[10px] font-medium text-indigo-300">
+                <span className="rounded bg-[#C2593F]/20 px-1.5 py-0.5 text-[10px] font-medium text-[#F2A995]">
                   Boards
                 </span>
               </div>
 
-              <div className="flex items-center justify-between rounded-lg border border-white/10 bg-slate-900/70 px-3.5 py-2.5">
+              <div className="flex items-center justify-between rounded-lg border border-white/10 bg-[#2A201C]/80 px-3.5 py-2.5">
                 <div className="flex items-center gap-2.5">
-                  <Layers className="h-4 w-4 text-sky-400" />
-                  <span className="text-xs font-medium text-slate-200">
+                  <Layers className="h-4 w-4 text-amber-300" />
+                  <span className="text-xs font-medium text-[#F5EFEA]">
                     Clear priorities without clutter
                   </span>
                 </div>
-                <span className="rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-medium text-sky-300">
+                <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-200">
                   Focus
                 </span>
               </div>
 
-              <div className="flex items-center justify-between rounded-lg border border-white/10 bg-slate-900/70 px-3.5 py-2.5">
+              <div className="flex items-center justify-between rounded-lg border border-white/10 bg-[#2A201C]/80 px-3.5 py-2.5">
                 <div className="flex items-center gap-2.5">
                   <ShieldCheck className="h-4 w-4 text-emerald-400" />
-                  <span className="text-xs font-medium text-slate-200">
+                  <span className="text-xs font-medium text-[#F5EFEA]">
                     Private, authenticated workspaces
                   </span>
                 </div>
@@ -181,31 +181,33 @@ export function LoginPage({ onSuccess, sessionNotice }: LoginPageProps) {
           </div>
         </div>
 
-        <div className="relative z-10 flex items-center justify-between border-t border-white/10 pt-6 text-xs text-slate-400">
+        <div className="relative z-10 flex items-center justify-between border-t border-white/10 pt-6 text-xs text-[#B8ABA1]">
           <span>LaneBoard</span>
           <span>Issue &amp; Project Workspace</span>
         </div>
       </aside>
 
       {/* Right Authentication Form Panel */}
-      <main className="flex flex-col justify-center bg-slate-50 px-4 py-10 sm:px-8 lg:col-span-7">
+      <main className="flex flex-col justify-center bg-[#FAF7F2] px-4 py-10 sm:px-8 lg:col-span-7">
         <div className="mx-auto w-full max-w-[420px]">
           <div className="mb-8 flex items-center gap-3 lg:hidden">
             <BrandMark size="md" />
             <div>
-              <h1 className="text-lg font-semibold text-slate-900">
+              <h1 className="text-lg font-semibold text-[#231A16]">
                 LaneBoard
               </h1>
-              <p className="text-xs text-slate-500">Issue &amp; Project Workspace</p>
+              <p className="text-xs text-[#6E6259]">
+                Issue &amp; Project Workspace
+              </p>
             </div>
           </div>
 
-          <div className="rounded-2xl border border-slate-200/90 bg-white p-7 shadow-sm shadow-slate-200/60 sm:p-9">
+          <div className="rounded-2xl border border-[#E7E0D6] bg-white p-7 shadow-sm shadow-[#231A16]/5 sm:p-9">
             <div className="mb-6">
-              <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+              <h1 className="text-2xl font-semibold tracking-tight text-[#231A16]">
                 Welcome back
               </h1>
-              <p className="mt-1.5 text-sm text-slate-500">
+              <p className="mt-1.5 text-sm text-[#6E6259]">
                 Sign in with your workspace email and password.
               </p>
             </div>
@@ -223,9 +225,9 @@ export function LoginPage({ onSuccess, sessionNotice }: LoginPageProps) {
             {serverError && (
               <div
                 role="alert"
-                className="mb-5 flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 text-sm text-red-700"
+                className="mb-5 flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm text-rose-700"
               >
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
                 <span>{serverError}</span>
               </div>
             )}
@@ -234,12 +236,12 @@ export function LoginPage({ onSuccess, sessionNotice }: LoginPageProps) {
               <div>
                 <label
                   htmlFor="email"
-                  className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600"
+                  className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-[#6E6259]"
                 >
                   Email address
                 </label>
                 <div className="relative">
-                  <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6E6259]" />
                   <input
                     id="email"
                     name="email"
@@ -254,15 +256,15 @@ export function LoginPage({ onSuccess, sessionNotice }: LoginPageProps) {
                     }}
                     placeholder="name@company.com"
                     aria-invalid={Boolean(fieldErrors.email)}
-                    className={`block w-full rounded-xl border bg-white py-2.5 pl-10 pr-3.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition ${
+                    className={`block w-full rounded-xl border bg-white py-2.5 pl-10 pr-3.5 text-sm text-[#231A16] placeholder-[#9C8E83] outline-none transition ${
                       fieldErrors.email
-                        ? 'border-red-400 focus:border-red-500 focus:ring-4 focus:ring-red-500/10'
-                        : 'border-slate-300 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10'
+                        ? 'border-rose-400 focus:border-rose-500 focus:ring-4 focus:ring-rose-500/10'
+                        : 'border-[#E7E0D6] focus:border-[#C2593F] focus:ring-4 focus:ring-[#C2593F]/15'
                     }`}
                   />
                 </div>
                 {fieldErrors.email && (
-                  <p className="mt-1.5 text-xs font-medium text-red-600">
+                  <p className="mt-1.5 text-xs font-medium text-rose-600">
                     {fieldErrors.email}
                   </p>
                 )}
@@ -272,13 +274,13 @@ export function LoginPage({ onSuccess, sessionNotice }: LoginPageProps) {
                 <div className="mb-1.5 flex items-center justify-between">
                   <label
                     htmlFor="password"
-                    className="block text-xs font-semibold uppercase tracking-wide text-slate-600"
+                    className="block text-xs font-semibold uppercase tracking-wide text-[#6E6259]"
                   >
                     Password
                   </label>
                 </div>
                 <div className="relative">
-                  <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6E6259]" />
                   <input
                     id="password"
                     name="password"
@@ -296,17 +298,17 @@ export function LoginPage({ onSuccess, sessionNotice }: LoginPageProps) {
                     }}
                     placeholder="Enter your password"
                     aria-invalid={Boolean(fieldErrors.password)}
-                    className={`block w-full rounded-xl border bg-white py-2.5 pl-10 pr-10 text-sm text-slate-900 placeholder-slate-400 outline-none transition ${
+                    className={`block w-full rounded-xl border bg-white py-2.5 pl-10 pr-10 text-sm text-[#231A16] placeholder-[#9C8E83] outline-none transition ${
                       fieldErrors.password
-                        ? 'border-red-400 focus:border-red-500 focus:ring-4 focus:ring-red-500/10'
-                        : 'border-slate-300 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10'
+                        ? 'border-rose-400 focus:border-rose-500 focus:ring-4 focus:ring-rose-500/10'
+                        : 'border-[#E7E0D6] focus:border-[#C2593F] focus:ring-4 focus:ring-[#C2593F]/15'
                     }`}
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-[#6E6259] transition hover:bg-[#F3EDE4] hover:text-[#231A16]"
                   >
                     {showPassword ? (
                       <EyeOff className="h-4 w-4" />
@@ -316,7 +318,7 @@ export function LoginPage({ onSuccess, sessionNotice }: LoginPageProps) {
                   </button>
                 </div>
                 {fieldErrors.password && (
-                  <p className="mt-1.5 text-xs font-medium text-red-600">
+                  <p className="mt-1.5 text-xs font-medium text-rose-600">
                     {fieldErrors.password}
                   </p>
                 )}
@@ -325,7 +327,7 @@ export function LoginPage({ onSuccess, sessionNotice }: LoginPageProps) {
               <button
                 type="submit"
                 disabled={submitting}
-                className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-600/20 transition hover:bg-indigo-700 focus:outline-none focus:ring-4 focus:ring-indigo-500/20 disabled:cursor-not-allowed disabled:opacity-60"
+                className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-[#C2593F] px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-[#C2593F]/20 transition hover:bg-[#A84830] focus:outline-none focus:ring-4 focus:ring-[#C2593F]/20 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {submitting ? (
                   <>
@@ -341,21 +343,21 @@ export function LoginPage({ onSuccess, sessionNotice }: LoginPageProps) {
               </button>
             </form>
 
-            <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50/80 p-3.5">
+            <div className="mt-6 rounded-xl border border-[#E7E0D6] bg-[#FAF7F2] p-3.5">
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-[#231A16]">
                     <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
                     <span>Demo Account</span>
                   </div>
-                  <p className="mt-1 truncate font-mono text-xs text-slate-500">
+                  <p className="mt-1 truncate font-mono text-xs text-[#6E6259]">
                     demo@laneboard.dev &middot; DemoPass123!
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={fillDemoCredentials}
-                  className="shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs transition hover:border-slate-400 hover:bg-slate-50"
+                  className="shrink-0 rounded-lg border border-[#E7E0D6] bg-white px-3 py-1.5 text-xs font-semibold text-[#231A16] shadow-2xs transition hover:border-[#D4C9BA] hover:bg-[#F3EDE4]"
                 >
                   Use demo
                 </button>

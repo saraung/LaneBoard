@@ -4,7 +4,6 @@ import {
   ArrowUpRight,
   CheckCircle2,
   ChevronRight,
-  Clock,
   FolderKanban,
   KanbanSquare,
   KeyRound,
@@ -15,7 +14,6 @@ import {
   PanelLeftOpen,
   Plus,
   RefreshCw,
-  Search,
   ShieldCheck,
   UserCheck,
   Users,
@@ -27,8 +25,10 @@ import { BrandMark } from '../components/BrandMark'
 import { CreateProjectModal } from '../components/CreateProjectModal'
 import { ProjectDetailView } from '../components/ProjectDetailView'
 import { RoleBadge } from '../components/RoleBadge'
+import { TicketDetailView } from '../components/TicketDetailView'
 import type { HealthResponse, User } from '../types/auth'
 import type { Project } from '../types/projects'
+import { useAppRouter } from '../utils/router'
 
 interface HomePageProps {
   user: User
@@ -36,10 +36,8 @@ interface HomePageProps {
   onLogout: () => void
 }
 
-type NavSection = 'overview' | 'projects' | 'project-detail' | 'profile' | 'security'
-
 interface NavItem {
-  id: 'overview' | 'projects' | 'profile' | 'security'
+  id: 'overview' | 'projects' | 'profile'
   label: string
   icon: typeof LayoutDashboard
 }
@@ -48,12 +46,6 @@ const ACTIVE_NAV_ITEMS: NavItem[] = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
   { id: 'projects', label: 'Projects', icon: FolderKanban },
   { id: 'profile', label: 'Account Profile', icon: UserCheck },
-  { id: 'security', label: 'Session & Security', icon: ShieldCheck },
-]
-
-const UPCOMING_NAV_ITEMS = [
-  { label: 'Board & Tickets', icon: KanbanSquare, badge: 'Soon' },
-  { label: 'Activity', icon: Clock, badge: 'Soon' },
 ]
 
 function getInitials(fullName: string): string {
@@ -63,12 +55,114 @@ function getInitials(fullName: string): string {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
 }
 
-export function HomePage({ user, onUserUpdated, onLogout }: HomePageProps) {
-  const [activeTab, setActiveTab] = useState<NavSection>('projects')
-  const [selectedProjectId, setSelectedProjectId] = useState<number | null>(
-    null,
+function ProjectsGridSkeleton() {
+  return (
+    <div
+      aria-busy="true"
+      aria-label="Loading projects"
+      className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3"
+    >
+      {[0, 1, 2, 3, 4, 5].map((i) => (
+        <div
+          key={i}
+          className="flex animate-pulse flex-col justify-between rounded-2xl border border-[#E7E0D6] bg-white p-5 shadow-2xs"
+        >
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <div className="h-5 w-12 rounded-md bg-[#E7E0D6]" />
+              <div className="h-5 w-16 rounded-full bg-[#F3EDE4]" />
+            </div>
+            <div className="mt-3.5 h-5 w-3/4 rounded bg-[#EFE8DF]" />
+            <div className="mt-2 space-y-1.5">
+              <div className="h-3 w-full rounded bg-[#F3EDE4]" />
+              <div className="h-3 w-2/3 rounded bg-[#F3EDE4]" />
+            </div>
+          </div>
+          <div className="mt-5 flex items-center justify-between border-t border-[#F3EDE4] pt-3">
+            <div className="h-3 w-20 rounded bg-[#F3EDE4]" />
+            <div className="h-3 w-16 rounded bg-[#F3EDE4]" />
+          </div>
+        </div>
+      ))}
+    </div>
   )
+}
+
+function ProjectShellSkeleton({ view }: { view: 'board' | 'list' | 'members' }) {
+  return (
+    <div aria-busy="true" aria-label="Loading project" className="space-y-6">
+      <div className="h-6 w-32 animate-pulse rounded-lg bg-[#EFE8DF]" />
+      <div className="animate-pulse rounded-2xl border border-[#E7E0D6] bg-white p-6 shadow-2xs">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="space-y-2.5">
+            <div className="flex items-center gap-2.5">
+              <div className="h-6 w-14 rounded-lg bg-[#E7E0D6]" />
+              <div className="h-7 w-48 rounded-lg bg-[#EFE8DF]" />
+              <div className="h-5 w-16 rounded-full bg-[#F3EDE4]" />
+            </div>
+            <div className="h-4 w-80 max-w-full rounded bg-[#F3EDE4]" />
+          </div>
+          <div className="flex gap-2">
+            <div className="h-9 w-28 rounded-xl bg-[#E9B8AB]/60" />
+            <div className="h-9 w-24 rounded-xl bg-[#F3EDE4]" />
+          </div>
+        </div>
+        <div className="mt-5 flex gap-2 border-t border-[#F3EDE4] pt-4">
+          <div className="h-8 w-24 rounded-lg bg-[#E7E0D6]" />
+          <div className="h-8 w-20 rounded-lg bg-[#F3EDE4]" />
+          <div className="h-8 w-24 rounded-lg bg-[#F3EDE4]" />
+        </div>
+      </div>
+
+      {view === 'board' && (
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-4">
+          {[0, 1, 2, 3].map((col) => (
+            <div
+              key={col}
+              className="h-96 animate-pulse rounded-2xl border border-[#E7E0D6] bg-[#F3EDE4]/70 p-4"
+            >
+              <div className="mb-4 h-4 w-24 rounded bg-[#E7E0D6]" />
+              <div className="space-y-3">
+                <div className="h-24 rounded-xl border border-[#E7E0D6] bg-white" />
+                <div className="h-24 rounded-xl border border-[#E7E0D6] bg-white" />
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {view !== 'board' && (
+        <div className="h-80 animate-pulse rounded-2xl border border-[#E7E0D6] bg-white p-6 shadow-2xs" />
+      )}
+    </div>
+  )
+}
+
+function TicketShellSkeleton() {
+  return (
+    <div aria-busy="true" aria-label="Loading ticket" className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div className="h-8 w-44 animate-pulse rounded-xl bg-[#E7E0D6]" />
+        <div className="h-8 w-24 animate-pulse rounded-xl bg-[#EFE8DF]" />
+      </div>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="space-y-6 lg:col-span-8">
+          <div className="h-64 animate-pulse rounded-2xl border border-[#E7E0D6] bg-white p-6" />
+          <div className="h-44 animate-pulse rounded-2xl border border-[#E7E0D6] bg-white p-6" />
+        </div>
+        <div className="space-y-6 lg:col-span-4">
+          <div className="h-80 animate-pulse rounded-2xl border border-[#E7E0D6] bg-white p-6" />
+          <div className="h-44 animate-pulse rounded-2xl border border-[#E7E0D6] bg-white p-6" />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function HomePage({ user, onUserUpdated, onLogout }: HomePageProps) {
+  const { route, navigate } = useAppRouter()
   const [showCreateModal, setShowCreateModal] = useState(false)
+  const [projectBanner, setProjectBanner] = useState<string | null>(null)
 
   const [projects, setProjects] = useState<Project[]>([])
   const [projectsLoading, setProjectsLoading] = useState(true)
@@ -76,31 +170,28 @@ export function HomePage({ user, onUserUpdated, onLogout }: HomePageProps) {
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const [navFilter, setNavFilter] = useState('')
 
   const [health, setHealth] = useState<HealthResponse | null>(null)
   const [healthError, setHealthError] = useState<string | null>(null)
   const [checkingHealth, setCheckingHealth] = useState(false)
 
   const [checkingSession, setCheckingSession] = useState(false)
-  const [lastVerifiedAt, setLastVerifiedAt] = useState<string | null>(null)
   const [sessionFeedback, setSessionFeedback] = useState<string | null>(null)
   const [loggingOut, setLoggingOut] = useState(false)
 
   const initials = useMemo(() => getInitials(user.full_name), [user.full_name])
 
-  const filteredNavItems = useMemo(() => {
-    const query = navFilter.trim().toLowerCase()
-    if (!query) return ACTIVE_NAV_ITEMS
-    return ACTIVE_NAV_ITEMS.filter((item) =>
-      item.label.toLowerCase().includes(query),
-    )
-  }, [navFilter])
+  const activeProjectKey =
+    route.name === 'project-detail' || route.name === 'ticket-detail'
+      ? route.projectKey
+      : null
 
-  const selectedProject = useMemo(
-    () => projects.find((p) => p.id === selectedProjectId) ?? null,
-    [projects, selectedProjectId],
-  )
+  const activeProject = useMemo(() => {
+    if (!activeProjectKey) return null
+    return (
+      projects.find((p) => p.key.toUpperCase() === activeProjectKey) ?? null
+    )
+  }, [projects, activeProjectKey])
 
   useEffect(() => {
     let active = true
@@ -171,7 +262,6 @@ export function HomePage({ user, onUserUpdated, onLogout }: HomePageProps) {
       const freshUser = await authApi.me()
       onUserUpdated(freshUser)
       const verifiedTime = new Date().toLocaleTimeString()
-      setLastVerifiedAt(verifiedTime)
       setSessionFeedback(`Session verified at ${verifiedTime}.`)
     } catch (err) {
       setSessionFeedback(
@@ -188,59 +278,90 @@ export function HomePage({ user, onUserUpdated, onLogout }: HomePageProps) {
       await authApi.logout()
     } finally {
       setLoggingOut(false)
+      window.history.replaceState(null, '', '/')
       onLogout()
     }
   }
 
-  function openProject(projectId: number) {
-    setSelectedProjectId(projectId)
-    setActiveTab('project-detail')
+  function openProject(projectKey: string) {
+    setProjectBanner(null)
+    navigate({ name: 'project-detail', projectKey, view: 'board' })
     setMobileMenuOpen(false)
   }
 
   function handleProjectCreated(created: Project) {
     setProjects((prev) => [created, ...prev])
     setShowCreateModal(false)
-    openProject(created.id)
+    openProject(created.key)
   }
 
   function handleProjectUpdated(updated: Project) {
     setProjects((prev) => prev.map((p) => (p.id === updated.id ? updated : p)))
+    if (
+      route.name === 'project-detail' &&
+      updated.key.toUpperCase() !== route.projectKey
+    ) {
+      navigate(
+        {
+          name: 'project-detail',
+          projectKey: updated.key,
+          view: route.view,
+        },
+        { replace: true },
+      )
+    }
   }
 
   const isHealthy = Boolean(health && health.database === 'connected')
 
   function renderSidebarContent(isMobile: boolean) {
     const compact = !isMobile && sidebarCollapsed
+    const brandContent = (
+      <>
+        <BrandMark size="sm" />
+        {!compact && (
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold text-white">
+              LaneBoard
+            </p>
+            <p className="truncate text-[11px] text-[#B8ABA1]">
+              Team Workspace
+            </p>
+          </div>
+        )}
+      </>
+    )
 
     return (
-      <div className="flex h-full flex-col bg-slate-950 text-slate-300">
+      <div className="flex h-full flex-col bg-[#1E1714] text-[#D7CCC4]">
         {/* Workspace Header */}
         <div
           className={`flex h-16 items-center border-b border-white/10 px-4 ${
             compact ? 'justify-center' : 'justify-between'
           }`}
         >
-          <div className="flex items-center gap-2.5 overflow-hidden">
-            <BrandMark size="sm" />
-            {!compact && (
-              <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-white">
-                  LaneBoard
-                </p>
-                <p className="truncate text-[11px] text-slate-400">
-                  Team Workspace
-                </p>
-              </div>
-            )}
-          </div>
+          {isMobile ? (
+            <div className="flex items-center gap-2.5 overflow-hidden">
+              {brandContent}
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed((prev) => !prev)}
+              aria-label={compact ? 'Expand sidebar' : 'Collapse sidebar'}
+              title={compact ? 'Expand sidebar' : 'Collapse sidebar'}
+              className="flex cursor-pointer items-center gap-2.5 overflow-hidden rounded-lg text-left transition hover:opacity-85 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C2593F]"
+            >
+              {brandContent}
+            </button>
+          )}
 
           {!isMobile && !compact && (
             <button
               type="button"
               onClick={() => setSidebarCollapsed(true)}
               aria-label="Collapse sidebar"
-              className="rounded-lg p-1.5 text-slate-400 transition hover:bg-white/10 hover:text-white"
+              className="cursor-pointer rounded-lg p-1.5 text-[#B8ABA1] transition hover:bg-white/10 hover:text-white"
             >
               <PanelLeftClose className="h-4 w-4" />
             </button>
@@ -250,7 +371,7 @@ export function HomePage({ user, onUserUpdated, onLogout }: HomePageProps) {
               type="button"
               onClick={() => setMobileMenuOpen(false)}
               aria-label="Close navigation menu"
-              className="rounded-lg p-1.5 text-slate-400 transition hover:bg-white/10 hover:text-white"
+              className="cursor-pointer rounded-lg p-1.5 text-[#B8ABA1] transition hover:bg-white/10 hover:text-white"
             >
               <X className="h-5 w-5" />
             </button>
@@ -264,27 +385,10 @@ export function HomePage({ user, onUserUpdated, onLogout }: HomePageProps) {
               type="button"
               onClick={() => setSidebarCollapsed(false)}
               aria-label="Expand sidebar"
-              className="rounded-lg p-1.5 text-slate-400 transition hover:bg-white/10 hover:text-white"
+              className="cursor-pointer rounded-lg p-1.5 text-[#B8ABA1] transition hover:bg-white/10 hover:text-white"
             >
               <PanelLeftOpen className="h-4 w-4" />
             </button>
-          </div>
-        )}
-
-        {/* Quick Nav Filter */}
-        {!compact && (
-          <div className="px-3.5 pt-4">
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
-              <input
-                type="text"
-                value={navFilter}
-                onChange={(e) => setNavFilter(e.target.value)}
-                placeholder="Search navigation..."
-                aria-label="Filter navigation"
-                className="w-full rounded-lg border border-white/10 bg-white/[0.04] py-1.5 pl-8 pr-3 text-xs text-slate-200 placeholder-slate-500 outline-none transition focus:border-indigo-400/60 focus:bg-white/[0.07]"
-              />
-            </div>
           </div>
         )}
 
@@ -292,22 +396,25 @@ export function HomePage({ user, onUserUpdated, onLogout }: HomePageProps) {
         <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-4">
           <div>
             {!compact && (
-              <p className="mb-2 px-2.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              <p className="mb-2 px-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#9C8E83]">
                 Workspace
               </p>
             )}
             <ul className="space-y-1">
-              {filteredNavItems.map((item) => {
+              {ACTIVE_NAV_ITEMS.map((item) => {
                 const Icon = item.icon
                 const isActive =
-                  activeTab === item.id ||
-                  (item.id === 'projects' && activeTab === 'project-detail')
+                  route.name === item.id ||
+                  (item.id === 'projects' &&
+                    (route.name === 'project-detail' ||
+                      route.name === 'ticket-detail'))
                 return (
                   <li key={item.id}>
                     <button
                       type="button"
                       onClick={() => {
-                        setActiveTab(item.id)
+                        setProjectBanner(null)
+                        navigate({ name: item.id })
                         setMobileMenuOpen(false)
                       }}
                       title={compact ? item.label : undefined}
@@ -315,14 +422,14 @@ export function HomePage({ user, onUserUpdated, onLogout }: HomePageProps) {
                         compact ? 'justify-center' : 'justify-between'
                       } ${
                         isActive
-                          ? 'bg-indigo-600/20 text-white ring-1 ring-inset ring-indigo-500/35'
-                          : 'text-slate-400 hover:bg-white/[0.06] hover:text-slate-100'
+                          ? 'bg-[#C2593F]/20 text-white ring-1 ring-inset ring-[#C2593F]/50'
+                          : 'text-[#B8ABA1] hover:bg-white/[0.06] hover:text-white'
                       }`}
                     >
                       <div className="flex items-center gap-2.5 overflow-hidden">
                         <Icon
                           className={`h-4 w-4 shrink-0 ${
-                            isActive ? 'text-indigo-400' : 'text-slate-400'
+                            isActive ? 'text-[#E8846B]' : 'text-[#B8ABA1]'
                           }`}
                         />
                         {!compact && (
@@ -330,7 +437,7 @@ export function HomePage({ user, onUserUpdated, onLogout }: HomePageProps) {
                         )}
                       </div>
                       {!compact && item.id === 'projects' && (
-                        <span className="rounded-md bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold text-slate-300">
+                        <span className="rounded-md bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold text-[#E7E0D6]">
                           {projects.length}
                         </span>
                       )}
@@ -342,85 +449,58 @@ export function HomePage({ user, onUserUpdated, onLogout }: HomePageProps) {
           </div>
 
           {/* Quick Project List in Sidebar */}
-          {!compact && projects.length > 0 && (
+          {!compact && (projectsLoading || projects.length > 0) && (
             <div>
               <div className="mb-2 flex items-center justify-between px-2.5">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#9C8E83]">
                   Your Projects
                 </p>
                 <button
                   type="button"
                   onClick={() => setShowCreateModal(true)}
                   aria-label="New project"
-                  className="rounded p-0.5 text-slate-400 hover:bg-white/10 hover:text-white"
+                  className="rounded p-0.5 text-[#B8ABA1] hover:bg-white/10 hover:text-white"
                 >
                   <Plus className="h-3.5 w-3.5" />
                 </button>
               </div>
-              <ul className="space-y-1">
-                {projects.slice(0, 6).map((proj) => {
-                  const isCurrent =
-                    activeTab === 'project-detail' &&
-                    selectedProjectId === proj.id
-                  return (
-                    <li key={proj.id}>
-                      <button
-                        type="button"
-                        onClick={() => openProject(proj.id)}
-                        className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-xs transition ${
-                          isCurrent
-                            ? 'bg-white/10 font-medium text-white'
-                            : 'text-slate-400 hover:bg-white/[0.05] hover:text-slate-200'
-                        }`}
-                      >
-                        <span className="truncate">{proj.name}</span>
-                        <span className="shrink-0 rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
-                          {proj.key}
-                        </span>
-                      </button>
-                    </li>
-                  )
-                })}
-              </ul>
+              {projectsLoading ? (
+                <div className="space-y-1.5 px-1">
+                  {[0, 1].map((item) => (
+                    <div
+                      key={item}
+                      className="h-7 animate-pulse rounded-lg bg-white/[0.06]"
+                    />
+                  ))}
+                </div>
+              ) : (
+                <ul className="space-y-1">
+                  {projects.slice(0, 6).map((proj) => {
+                    const isCurrent =
+                      activeProjectKey === proj.key.toUpperCase()
+                    return (
+                      <li key={proj.id}>
+                        <button
+                          type="button"
+                          onClick={() => openProject(proj.key)}
+                          className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-xs transition ${
+                            isCurrent
+                              ? 'bg-white/10 font-medium text-white'
+                              : 'text-[#B8ABA1] hover:bg-white/[0.05] hover:text-white'
+                          }`}
+                        >
+                          <span className="truncate">{proj.name}</span>
+                          <span className="shrink-0 rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-[#E7E0D6]">
+                            {proj.key}
+                          </span>
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
             </div>
           )}
-
-          <div>
-            {!compact && (
-              <p className="mb-2 px-2.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                Planning
-              </p>
-            )}
-            <ul className="space-y-1">
-              {UPCOMING_NAV_ITEMS.map((item) => {
-                const Icon = item.icon
-                return (
-                  <li key={item.label}>
-                    <div
-                      title={
-                        compact ? `${item.label} (${item.badge})` : undefined
-                      }
-                      className={`flex items-center rounded-lg px-2.5 py-2 text-sm text-slate-500 ${
-                        compact ? 'justify-center' : 'justify-between'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2.5 overflow-hidden">
-                        <Icon className="h-4 w-4 shrink-0 text-slate-600" />
-                        {!compact && (
-                          <span className="truncate">{item.label}</span>
-                        )}
-                      </div>
-                      {!compact && (
-                        <span className="rounded-md border border-white/10 bg-white/[0.03] px-1.5 py-0.5 text-[10px] font-medium text-slate-500">
-                          {item.badge}
-                        </span>
-                      )}
-                    </div>
-                  </li>
-                )
-              })}
-            </ul>
-          </div>
         </nav>
 
         {/* Pinned User Profile + Logout Footer */}
@@ -429,7 +509,7 @@ export function HomePage({ user, onUserUpdated, onLogout }: HomePageProps) {
             <div className="flex flex-col items-center gap-2">
               <div
                 title={`${user.full_name} (${user.email})`}
-                className="flex h-9 w-9 items-center justify-center rounded-full bg-indigo-500/20 text-xs font-semibold text-indigo-200 ring-1 ring-indigo-400/30"
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-[#C2593F]/25 text-xs font-semibold text-[#F5D0C5] ring-1 ring-[#E8846B]/40"
               >
                 {initials}
               </div>
@@ -439,7 +519,7 @@ export function HomePage({ user, onUserUpdated, onLogout }: HomePageProps) {
                 disabled={loggingOut}
                 title="Log out"
                 aria-label="Log out"
-                className="rounded-lg p-2 text-slate-400 transition hover:bg-white/10 hover:text-white disabled:opacity-50"
+                className="rounded-lg p-2 text-[#B8ABA1] transition hover:bg-white/10 hover:text-white disabled:opacity-50"
               >
                 <LogOut className="h-4 w-4" />
               </button>
@@ -447,15 +527,15 @@ export function HomePage({ user, onUserUpdated, onLogout }: HomePageProps) {
           ) : (
             <div className="rounded-xl border border-white/10 bg-white/[0.04] p-2.5">
               <div className="flex items-center gap-2.5">
-                <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-500/20 text-xs font-semibold text-indigo-200 ring-1 ring-indigo-400/30">
+                <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#C2593F]/25 text-xs font-semibold text-[#F5D0C5] ring-1 ring-[#E8846B]/40">
                   {initials}
-                  <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-slate-950 bg-emerald-400" />
+                  <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#1E1714] bg-emerald-400" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-xs font-semibold text-white">
                     {user.full_name}
                   </p>
-                  <p className="truncate text-[11px] text-slate-400">
+                  <p className="truncate text-[11px] text-[#B8ABA1]">
                     {user.email}
                   </p>
                 </div>
@@ -464,7 +544,7 @@ export function HomePage({ user, onUserUpdated, onLogout }: HomePageProps) {
                 type="button"
                 onClick={handleLogoutClick}
                 disabled={loggingOut}
-                className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.05] px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-white/10 hover:text-white disabled:opacity-60"
+                className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.05] px-3 py-1.5 text-xs font-medium text-[#E7E0D6] transition hover:bg-white/10 hover:text-white disabled:opacity-60"
               >
                 <LogOut className="h-3.5 w-3.5" />
                 <span>{loggingOut ? 'Logging out...' : 'Log out'}</span>
@@ -477,10 +557,10 @@ export function HomePage({ user, onUserUpdated, onLogout }: HomePageProps) {
   }
 
   return (
-    <div className="flex min-h-screen bg-slate-50 text-slate-900">
+    <div className="flex min-h-screen bg-[#FAF7F2] text-[#231A16]">
       {/* Desktop Fixed Left Sidebar */}
       <aside
-        className={`hidden shrink-0 border-r border-slate-200 transition-all duration-200 lg:block ${
+        className={`hidden shrink-0 border-r border-[#E7E0D6] transition-all duration-200 lg:block ${
           sidebarCollapsed ? 'w-[72px]' : 'w-64'
         }`}
       >
@@ -493,7 +573,7 @@ export function HomePage({ user, onUserUpdated, onLogout }: HomePageProps) {
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div
-            className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
+            className="fixed inset-0 bg-[#1E1714]/60 backdrop-blur-xs"
             onClick={() => setMobileMenuOpen(false)}
           />
           <aside className="relative z-10 h-full w-72 max-w-[85vw] shadow-2xl">
@@ -505,40 +585,71 @@ export function HomePage({ user, onUserUpdated, onLogout }: HomePageProps) {
       {/* Right Main Content Column */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top Bar */}
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-slate-200 bg-white/90 px-4 backdrop-blur-md sm:px-6 lg:px-8">
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-[#E7E0D6] bg-white/90 px-4 backdrop-blur-md sm:px-6 lg:px-8">
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Open navigation menu"
-              className="rounded-lg border border-slate-200 p-2 text-slate-600 transition hover:bg-slate-100 lg:hidden"
+              className="rounded-lg border border-[#E7E0D6] p-2 text-[#6E6259] transition hover:bg-[#F3EDE4] lg:hidden"
             >
               <Menu className="h-4 w-4" />
             </button>
 
             <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-sm">
-              <span className="font-medium text-slate-400">Workspace</span>
-              <ChevronRight className="h-4 w-4 text-slate-300" />
-              {activeTab === 'project-detail' && selectedProject ? (
+              <span className="font-medium text-[#9C8E83]">Workspace</span>
+              <ChevronRight className="h-4 w-4 text-[#C6B9AE]" />
+              {route.name === 'project-detail' && (
                 <>
                   <button
                     type="button"
-                    onClick={() => setActiveTab('projects')}
-                    className="font-medium text-slate-500 hover:text-slate-900"
+                    onClick={() => navigate({ name: 'projects' })}
+                    className="font-medium text-[#6E6259] hover:text-[#231A16]"
                   >
                     Projects
                   </button>
-                  <ChevronRight className="h-4 w-4 text-slate-300" />
-                  <span className="font-semibold text-slate-900">
-                    {selectedProject.key}
+                  <ChevronRight className="h-4 w-4 text-[#C6B9AE]" />
+                  <span className="font-semibold text-[#231A16]">
+                    {route.projectKey}
                   </span>
                 </>
-              ) : (
-                <span className="font-semibold text-slate-900">
-                  {ACTIVE_NAV_ITEMS.find((i) => i.id === activeTab)?.label ??
-                    'Overview'}
-                </span>
               )}
+              {route.name === 'ticket-detail' && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => navigate({ name: 'projects' })}
+                    className="font-medium text-[#6E6259] hover:text-[#231A16]"
+                  >
+                    Projects
+                  </button>
+                  <ChevronRight className="h-4 w-4 text-[#C6B9AE]" />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      navigate({
+                        name: 'project-detail',
+                        projectKey: route.projectKey,
+                        view: route.returnView,
+                      })
+                    }
+                    className="font-medium text-[#6E6259] hover:text-[#231A16]"
+                  >
+                    {route.projectKey}
+                  </button>
+                  <ChevronRight className="h-4 w-4 text-[#C6B9AE]" />
+                  <span className="font-semibold text-[#231A16]">
+                    {route.ticketKey}
+                  </span>
+                </>
+              )}
+              {route.name !== 'project-detail' &&
+                route.name !== 'ticket-detail' && (
+                  <span className="font-semibold text-[#231A16]">
+                    {ACTIVE_NAV_ITEMS.find((i) => i.id === route.name)?.label ??
+                      'Projects'}
+                  </span>
+                )}
             </nav>
           </div>
 
@@ -550,8 +661,8 @@ export function HomePage({ user, onUserUpdated, onLogout }: HomePageProps) {
               </span>
             )}
             {healthError && (
-              <span className="hidden items-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700 sm:inline-flex">
-                <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
+              <span className="hidden items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 sm:inline-flex">
+                <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />
                 <span>{healthError}</span>
               </span>
             )}
@@ -559,7 +670,7 @@ export function HomePage({ user, onUserUpdated, onLogout }: HomePageProps) {
             <button
               type="button"
               onClick={() => setShowCreateModal(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white shadow-2xs transition hover:bg-indigo-700"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#C2593F] px-3 py-1.5 text-xs font-semibold text-white shadow-2xs transition hover:bg-[#A84830]"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>New Project</span>
@@ -569,9 +680,9 @@ export function HomePage({ user, onUserUpdated, onLogout }: HomePageProps) {
               type="button"
               onClick={handleLogoutClick}
               disabled={loggingOut}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E7E0D6] bg-white px-3 py-1.5 text-xs font-semibold text-[#231A16] transition hover:bg-[#FAF7F2] disabled:opacity-60"
             >
-              <LogOut className="h-3.5 w-3.5 text-slate-500" />
+              <LogOut className="h-3.5 w-3.5 text-[#6E6259]" />
               <span className="hidden sm:inline">
                 {loggingOut ? 'Signing out...' : 'Log out'}
               </span>
@@ -580,15 +691,15 @@ export function HomePage({ user, onUserUpdated, onLogout }: HomePageProps) {
         </header>
 
         {/* Right Main Body */}
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-7 sm:px-6 lg:px-8">
-          {activeTab === 'projects' && (
+        <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-7 sm:px-6 lg:px-8">
+          {route.name === 'projects' && (
             <div className="space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+                  <h1 className="text-2xl font-semibold tracking-tight text-[#231A16]">
                     Projects
                   </h1>
-                  <p className="mt-1 text-sm text-slate-500">
+                  <p className="mt-1 text-sm text-[#6E6259]">
                     Projects you belong to and your assigned access level.
                   </p>
                 </div>
@@ -596,7 +707,7 @@ export function HomePage({ user, onUserUpdated, onLogout }: HomePageProps) {
                 <button
                   type="button"
                   onClick={() => setShowCreateModal(true)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-indigo-600/20 transition hover:bg-indigo-700"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#C2593F] px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-[#C2593F]/20 transition hover:bg-[#A84830]"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>Create Project</span>
@@ -606,33 +717,31 @@ export function HomePage({ user, onUserUpdated, onLogout }: HomePageProps) {
               {projectsError && (
                 <div
                   role="alert"
-                  className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+                  className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
                 >
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
                   <span>{projectsError}</span>
                 </div>
               )}
 
               {projectsLoading ? (
-                <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center text-sm text-slate-500">
-                  Loading your projects...
-                </div>
+                <ProjectsGridSkeleton />
               ) : projects.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
-                  <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+                <div className="rounded-2xl border border-dashed border-[#E7E0D6] bg-white p-12 text-center">
+                  <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-[#FDF1ED] text-[#C2593F]">
                     <FolderKanban className="h-5 w-5" />
                   </div>
-                  <h2 className="text-base font-semibold text-slate-900">
+                  <h2 className="text-base font-semibold text-[#231A16]">
                     No projects yet
                   </h2>
-                  <p className="mx-auto mt-1 max-w-sm text-sm text-slate-500">
+                  <p className="mx-auto mt-1 max-w-sm text-sm text-[#6E6259]">
                     Create your first project to organize team members and
                     roles.
                   </p>
                   <button
                     type="button"
                     onClick={() => setShowCreateModal(true)}
-                    className="mt-5 inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-indigo-600/20 hover:bg-indigo-700"
+                    className="mt-5 inline-flex items-center gap-1.5 rounded-xl bg-[#C2593F] px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-[#C2593F]/20 hover:bg-[#A84830]"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     <span>Create Project</span>
@@ -644,30 +753,30 @@ export function HomePage({ user, onUserUpdated, onLogout }: HomePageProps) {
                     <button
                       key={project.id}
                       type="button"
-                      onClick={() => openProject(project.id)}
-                      className="group flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-2xs transition hover:border-indigo-300 hover:shadow-md"
+                      onClick={() => openProject(project.key)}
+                      className="group flex flex-col justify-between rounded-2xl border border-[#E7E0D6] bg-white p-5 text-left shadow-2xs transition hover:border-[#C2593F]/60 hover:shadow-md"
                     >
                       <div>
                         <div className="flex items-center justify-between gap-2">
-                          <span className="rounded-md bg-slate-900 px-2 py-0.5 font-mono text-xs font-semibold text-white">
+                          <span className="rounded-md bg-[#231A16] px-2 py-0.5 font-mono text-xs font-semibold text-white">
                             {project.key}
                           </span>
                           <RoleBadge role={project.my_role} />
                         </div>
 
-                        <h2 className="mt-3 flex items-center justify-between text-base font-semibold text-slate-900 group-hover:text-indigo-700">
+                        <h2 className="mt-3 flex items-center justify-between text-base font-semibold text-[#231A16] group-hover:text-[#A84830]">
                           <span className="truncate">{project.name}</span>
-                          <ArrowUpRight className="h-4 w-4 shrink-0 text-slate-300 transition group-hover:text-indigo-500" />
+                          <ArrowUpRight className="h-4 w-4 shrink-0 text-[#C6B9AE] transition group-hover:text-[#C2593F]" />
                         </h2>
 
-                        <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-slate-500">
+                        <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-[#6E6259]">
                           {project.description || 'No description provided.'}
                         </p>
                       </div>
 
-                      <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
+                      <div className="mt-5 flex items-center justify-between border-t border-[#F3EDE4] pt-3 text-xs text-[#6E6259]">
                         <span className="inline-flex items-center gap-1.5">
-                          <Users className="h-3.5 w-3.5 text-slate-400" />
+                          <Users className="h-3.5 w-3.5 text-[#9C8E83]" />
                           <span>
                             {project.member_count}{' '}
                             {project.member_count === 1 ? 'member' : 'members'}
@@ -684,24 +793,104 @@ export function HomePage({ user, onUserUpdated, onLogout }: HomePageProps) {
             </div>
           )}
 
-          {activeTab === 'project-detail' && selectedProjectId !== null && (
-            <ProjectDetailView
-              key={selectedProjectId}
-              projectId={selectedProjectId}
-              currentUserId={user.id}
-              onBack={() => setActiveTab('projects')}
-              onProjectUpdated={handleProjectUpdated}
-            />
+          {route.name === 'project-detail' && (
+            <>
+              {projectsLoading ? (
+                <ProjectShellSkeleton view={route.view} />
+              ) : activeProject ? (
+                <ProjectDetailView
+                  key={activeProject.id}
+                  projectId={activeProject.id}
+                  currentUserId={user.id}
+                  section={route.view}
+                  onSectionChange={(nextView) => {
+                    setProjectBanner(null)
+                    navigate({
+                      name: 'project-detail',
+                      projectKey: activeProject.key,
+                      view: nextView,
+                    })
+                  }}
+                  onBack={() => navigate({ name: 'projects' })}
+                  onProjectUpdated={handleProjectUpdated}
+                  onOpenTicket={(projectKey, ticketKey, fromView) => {
+                    setProjectBanner(null)
+                    navigate({
+                      name: 'ticket-detail',
+                      projectKey,
+                      ticketKey,
+                      returnView: fromView,
+                    })
+                  }}
+                  bannerMessage={projectBanner}
+                />
+              ) : (
+                <div className="space-y-4 rounded-2xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-700">
+                  <p>Project &ldquo;{route.projectKey}&rdquo; was not found.</p>
+                  <button
+                    type="button"
+                    onClick={() => navigate({ name: 'projects' })}
+                    className="rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                  >
+                    Back to Projects
+                  </button>
+                </div>
+              )}
+            </>
           )}
 
-          {activeTab === 'overview' && (
+          {route.name === 'ticket-detail' && (
+            <>
+              {projectsLoading ? (
+                <TicketShellSkeleton />
+              ) : activeProject ? (
+                <TicketDetailView
+                  key={`${activeProject.id}-${route.ticketKey}`}
+                  project={activeProject}
+                  ticketKey={route.ticketKey}
+                  currentUserId={user.id}
+                  onBackToProject={() =>
+                    navigate({
+                      name: 'project-detail',
+                      projectKey: activeProject.key,
+                      view: route.returnView,
+                    })
+                  }
+                  onDeleted={() => {
+                    setProjectBanner(`Deleted ticket ${route.ticketKey}.`)
+                    navigate(
+                      {
+                        name: 'project-detail',
+                        projectKey: activeProject.key,
+                        view: route.returnView,
+                      },
+                      { replace: true },
+                    )
+                  }}
+                />
+              ) : (
+                <div className="space-y-4 rounded-2xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-700">
+                  <p>Project &ldquo;{route.projectKey}&rdquo; was not found.</p>
+                  <button
+                    type="button"
+                    onClick={() => navigate({ name: 'projects' })}
+                    className="rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                  >
+                    Back to Projects
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+
+          {route.name === 'overview' && (
             <div className="space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+                  <h1 className="text-2xl font-semibold tracking-tight text-[#231A16]">
                     Welcome back, {user.full_name}
                   </h1>
-                  <p className="mt-1 text-sm text-slate-500">
+                  <p className="mt-1 text-sm text-[#6E6259]">
                     Here is an overview of your workspace projects and session
                     status.
                   </p>
@@ -712,7 +901,7 @@ export function HomePage({ user, onUserUpdated, onLogout }: HomePageProps) {
                     type="button"
                     onClick={() => void handleRefreshHealth()}
                     disabled={checkingHealth}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50 disabled:opacity-60"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#E7E0D6] bg-white px-3.5 py-2 text-xs font-semibold text-[#231A16] shadow-2xs transition hover:bg-[#FAF7F2] disabled:opacity-60"
                   >
                     <RefreshCw
                       className={`h-3.5 w-3.5 ${checkingHealth ? 'animate-spin' : ''}`}
@@ -723,7 +912,7 @@ export function HomePage({ user, onUserUpdated, onLogout }: HomePageProps) {
                     type="button"
                     onClick={handleVerifySession}
                     disabled={checkingSession}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm shadow-indigo-600/20 transition hover:bg-indigo-700 disabled:opacity-60"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#C2593F] px-3.5 py-2 text-xs font-semibold text-white shadow-sm shadow-[#C2593F]/20 transition hover:bg-[#A84830] disabled:opacity-60"
                   >
                     <ShieldCheck className="h-3.5 w-3.5" />
                     <span>
@@ -734,8 +923,8 @@ export function HomePage({ user, onUserUpdated, onLogout }: HomePageProps) {
               </div>
 
               {sessionFeedback && (
-                <div className="flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50/80 px-4 py-2.5 text-sm text-indigo-800">
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-indigo-600" />
+                <div className="flex items-center gap-2 rounded-xl border border-[#E9B8AB] bg-[#FDF1ED] px-4 py-2.5 text-sm text-[#9E3F28]">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#C2593F]" />
                   <span>{sessionFeedback}</span>
                 </div>
               )}
@@ -744,118 +933,144 @@ export function HomePage({ user, onUserUpdated, onLogout }: HomePageProps) {
                 aria-label="Workspace summary"
                 className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
               >
-                <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+                <div className="rounded-2xl border border-[#E7E0D6] bg-white p-5 shadow-2xs">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    <span className="text-xs font-semibold uppercase tracking-wide text-[#6E6259]">
                       Projects
                     </span>
-                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#FDF1ED] text-[#C2593F]">
                       <FolderKanban className="h-4 w-4" />
                     </div>
                   </div>
-                  <p className="mt-3 text-xl font-semibold text-slate-900">
-                    {projects.length}
-                  </p>
-                  <p className="mt-1 text-xs text-slate-500">
+                  {projectsLoading ? (
+                    <div className="mt-3 h-7 w-10 animate-pulse rounded bg-[#EFE8DF]" />
+                  ) : (
+                    <p className="mt-3 text-xl font-semibold text-[#231A16]">
+                      {projects.length}
+                    </p>
+                  )}
+                  <p className="mt-1 text-xs text-[#6E6259]">
                     Active memberships
                   </p>
                 </div>
 
-                <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+                <div className="rounded-2xl border border-[#E7E0D6] bg-white p-5 shadow-2xs">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    <span className="text-xs font-semibold uppercase tracking-wide text-[#6E6259]">
                       Workspace
                     </span>
                     <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
                       <Activity className="h-4 w-4" />
                     </div>
                   </div>
-                  <p className="mt-3 text-xl font-semibold text-slate-900">
-                    {isHealthy ? 'Online' : healthError ? 'Offline' : 'Checking'}
-                  </p>
-                  <p className="mt-1 text-xs text-slate-500">
+                  {!health && !healthError ? (
+                    <div className="mt-3 h-7 w-20 animate-pulse rounded bg-[#EFE8DF]" />
+                  ) : (
+                    <p className="mt-3 text-xl font-semibold text-[#231A16]">
+                      {isHealthy ? 'Online' : 'Offline'}
+                    </p>
+                  )}
+                  <p className="mt-1 text-xs text-[#6E6259]">
                     Service availability
                   </p>
                 </div>
 
-                <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+                <div className="rounded-2xl border border-[#E7E0D6] bg-white p-5 shadow-2xs">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    <span className="text-xs font-semibold uppercase tracking-wide text-[#6E6259]">
                       Session
                     </span>
-                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-50 text-sky-600">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-50 text-amber-700">
                       <KeyRound className="h-4 w-4" />
                     </div>
                   </div>
-                  <p className="mt-3 text-xl font-semibold text-slate-900">
+                  <p className="mt-3 text-xl font-semibold text-[#231A16]">
                     Authenticated
                   </p>
-                  <p className="mt-1 text-xs text-slate-500">
+                  <p className="mt-1 text-xs text-[#6E6259]">
                     Signed in securely
                   </p>
                 </div>
 
-                <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+                <div className="rounded-2xl border border-[#E7E0D6] bg-white p-5 shadow-2xs">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    <span className="text-xs font-semibold uppercase tracking-wide text-[#6E6259]">
                       Account
                     </span>
-                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-violet-50 text-violet-600">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#F3EDE4] text-[#6E6259]">
                       <UserCheck className="h-4 w-4" />
                     </div>
                   </div>
-                  <p className="mt-3 text-xl font-semibold text-slate-900">
+                  <p className="mt-3 text-xl font-semibold text-[#231A16]">
                     {user.is_active ? 'Active' : 'Inactive'}
                   </p>
-                  <p className="mt-1 font-mono text-xs text-slate-500">
+                  <p className="mt-1 font-mono text-xs text-[#6E6259]">
                     Member #{user.id}
                   </p>
                 </div>
               </section>
 
               <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-                <div className="rounded-2xl border border-slate-200 bg-white shadow-2xs lg:col-span-7">
-                  <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+                <div className="rounded-2xl border border-[#E7E0D6] bg-white shadow-2xs lg:col-span-7">
+                  <div className="flex items-center justify-between border-b border-[#F3EDE4] px-6 py-4">
                     <div>
-                      <h2 className="text-base font-semibold text-slate-900">
+                      <h2 className="text-base font-semibold text-[#231A16]">
                         Recent Projects
                       </h2>
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-[#6E6259]">
                         Jump straight into a project workspace
                       </p>
                     </div>
                     <button
                       type="button"
-                      onClick={() => setActiveTab('projects')}
-                      className="text-xs font-semibold text-indigo-600 hover:text-indigo-700"
+                      onClick={() => navigate({ name: 'projects' })}
+                      className="text-xs font-semibold text-[#C2593F] hover:text-[#A84830]"
                     >
                       View all
                     </button>
                   </div>
 
-                  {projects.length === 0 ? (
-                    <div className="p-6 text-sm text-slate-500">
+                  {projectsLoading ? (
+                    <div className="divide-y divide-[#F3EDE4]">
+                      {[0, 1, 2].map((item) => (
+                        <div
+                          key={item}
+                          className="flex animate-pulse items-center justify-between px-6 py-3.5"
+                        >
+                          <div className="flex items-center gap-3">
+                            <div className="h-6 w-12 rounded bg-[#E7E0D6]" />
+                            <div className="space-y-1.5">
+                              <div className="h-4 w-36 rounded bg-[#EFE8DF]" />
+                              <div className="h-3 w-20 rounded bg-[#F3EDE4]" />
+                            </div>
+                          </div>
+                          <div className="h-5 w-16 rounded-full bg-[#F3EDE4]" />
+                        </div>
+                      ))}
+                    </div>
+                  ) : projects.length === 0 ? (
+                    <div className="p-6 text-sm text-[#6E6259]">
                       You have no projects yet. Create one using the New Project
                       button above.
                     </div>
                   ) : (
-                    <div className="divide-y divide-slate-100">
+                    <div className="divide-y divide-[#F3EDE4]">
                       {projects.slice(0, 5).map((proj) => (
                         <button
                           key={proj.id}
                           type="button"
-                          onClick={() => openProject(proj.id)}
-                          className="flex w-full items-center justify-between px-6 py-3.5 text-left transition hover:bg-slate-50"
+                          onClick={() => openProject(proj.key)}
+                          className="flex w-full items-center justify-between px-6 py-3.5 text-left transition hover:bg-[#FAF7F2]"
                         >
                           <div className="flex items-center gap-3">
-                            <span className="rounded bg-slate-900 px-2 py-0.5 font-mono text-xs font-semibold text-white">
+                            <span className="rounded bg-[#231A16] px-2 py-0.5 font-mono text-xs font-semibold text-white">
                               {proj.key}
                             </span>
                             <div>
-                              <p className="text-sm font-medium text-slate-900">
+                              <p className="text-sm font-medium text-[#231A16]">
                                 {proj.name}
                               </p>
-                              <p className="text-xs text-slate-500">
+                              <p className="text-xs text-[#6E6259]">
                                 {proj.member_count}{' '}
                                 {proj.member_count === 1 ? 'member' : 'members'}
                               </p>
@@ -869,40 +1084,41 @@ export function HomePage({ user, onUserUpdated, onLogout }: HomePageProps) {
                 </div>
 
                 <div className="space-y-6 lg:col-span-5">
-                  <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
-                    <h2 className="text-base font-semibold text-slate-900">
+                  <div className="rounded-2xl border border-[#E7E0D6] bg-white p-6 shadow-2xs">
+                    <h2 className="text-base font-semibold text-[#231A16]">
                       Account Summary
                     </h2>
-                    <dl className="mt-4 divide-y divide-slate-100 text-sm">
+                    <dl className="mt-4 divide-y divide-[#F3EDE4] text-sm">
                       <div className="flex items-center justify-between py-2.5">
-                        <dt className="text-slate-500">Name</dt>
-                        <dd className="font-medium text-slate-900">
+                        <dt className="text-[#6E6259]">Name</dt>
+                        <dd className="font-medium text-[#231A16]">
                           {user.full_name}
                         </dd>
                       </div>
                       <div className="flex items-center justify-between py-2.5">
-                        <dt className="text-slate-500">Email</dt>
-                        <dd className="font-medium text-slate-900">
+                        <dt className="text-[#6E6259]">Email</dt>
+                        <dd className="font-medium text-[#231A16]">
                           {user.email}
                         </dd>
                       </div>
                       <div className="flex items-center justify-between py-2.5">
-                        <dt className="text-slate-500">Joined</dt>
-                        <dd className="text-slate-700">
+                        <dt className="text-[#6E6259]">Joined</dt>
+                        <dd className="text-[#6E6259]">
                           {new Date(user.created_at).toLocaleDateString()}
                         </dd>
                       </div>
                     </dl>
                   </div>
 
-                  <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-100/60 p-5">
-                    <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-600">
-                      <KanbanSquare className="h-3.5 w-3.5 text-slate-500" />
-                      <span>Coming Soon</span>
+                  <div className="rounded-2xl border border-[#E7E0D6] bg-white p-5 shadow-2xs">
+                    <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-[#6E6259]">
+                      <KanbanSquare className="h-3.5 w-3.5 text-[#C2593F]" />
+                      <span>Project Workspaces</span>
                     </div>
-                    <p className="mt-2 text-xs leading-relaxed text-slate-600">
-                      Issue boards, tickets, and team activity streams will
-                      appear in the Planning section soon.
+                    <p className="mt-2 text-xs leading-relaxed text-[#6E6259]">
+                      Open any project to manage tickets on the Kanban board,
+                      search and filter the list view, add comments, and review
+                      activity history.
                     </p>
                   </div>
                 </div>
@@ -910,125 +1126,56 @@ export function HomePage({ user, onUserUpdated, onLogout }: HomePageProps) {
             </div>
           )}
 
-          {activeTab === 'profile' && (
+          {route.name === 'profile' && (
             <div className="max-w-2xl space-y-6">
               <div>
-                <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+                <h1 className="text-2xl font-semibold tracking-tight text-[#231A16]">
                   Account Profile
                 </h1>
-                <p className="mt-1 text-sm text-slate-500">
+                <p className="mt-1 text-sm text-[#6E6259]">
                   Review your personal details and workspace membership.
                 </p>
               </div>
 
-              <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
-                <div className="flex items-center gap-4 border-b border-slate-100 pb-6">
-                  <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-indigo-600 text-lg font-bold text-white shadow-sm">
+              <div className="rounded-2xl border border-[#E7E0D6] bg-white p-6 shadow-2xs">
+                <div className="flex items-center gap-4 border-b border-[#F3EDE4] pb-6">
+                  <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[#C2593F] text-lg font-bold text-white shadow-sm">
                     {initials}
                   </div>
                   <div>
-                    <h2 className="text-lg font-semibold text-slate-900">
+                    <h2 className="text-lg font-semibold text-[#231A16]">
                       {user.full_name}
                     </h2>
-                    <p className="text-sm text-slate-500">{user.email}</p>
+                    <p className="text-sm text-[#6E6259]">{user.email}</p>
                   </div>
                 </div>
 
                 <dl className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div className="rounded-xl bg-slate-50 p-4">
-                    <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  <div className="rounded-xl bg-[#FAF7F2] p-4">
+                    <dt className="text-xs font-semibold uppercase tracking-wide text-[#6E6259]">
                       Member ID
                     </dt>
-                    <dd className="mt-1 font-mono text-sm text-slate-900">
+                    <dd className="mt-1 font-mono text-sm text-[#231A16]">
                       #{user.id}
                     </dd>
                   </div>
-                  <div className="rounded-xl bg-slate-50 p-4">
-                    <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  <div className="rounded-xl bg-[#FAF7F2] p-4">
+                    <dt className="text-xs font-semibold uppercase tracking-wide text-[#6E6259]">
                       Status
                     </dt>
                     <dd className="mt-1 text-sm font-medium text-emerald-700">
                       {user.is_active ? 'Active' : 'Inactive'}
                     </dd>
                   </div>
-                  <div className="rounded-xl bg-slate-50 p-4 sm:col-span-2">
-                    <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  <div className="rounded-xl bg-[#FAF7F2] p-4 sm:col-span-2">
+                    <dt className="text-xs font-semibold uppercase tracking-wide text-[#6E6259]">
                       Joined
                     </dt>
-                    <dd className="mt-1 text-sm text-slate-900">
+                    <dd className="mt-1 text-sm text-[#231A16]">
                       {new Date(user.created_at).toLocaleString()}
                     </dd>
                   </div>
                 </dl>
-              </div>
-            </div>
-          )}
-
-          {activeTab === 'security' && (
-            <div className="max-w-2xl space-y-6">
-              <div>
-                <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-                  Session &amp; Security
-                </h1>
-                <p className="mt-1 text-sm text-slate-500">
-                  Manage your active sign-in session and keep your account
-                  secure.
-                </p>
-              </div>
-
-              <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
-                <dl className="divide-y divide-slate-100">
-                  <div className="flex flex-wrap items-center justify-between gap-2 py-3.5 text-sm">
-                    <dt className="text-slate-500">Signed-in account</dt>
-                    <dd className="font-medium text-slate-900">{user.email}</dd>
-                  </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2 py-3.5 text-sm">
-                    <dt className="text-slate-500">Session status</dt>
-                    <dd>
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
-                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                        Active
-                      </span>
-                    </dd>
-                  </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2 py-3.5 text-sm">
-                    <dt className="text-slate-500">Last verified</dt>
-                    <dd className="text-slate-800">
-                      {lastVerifiedAt ?? 'Verified on sign-in'}
-                    </dd>
-                  </div>
-                </dl>
-
-                <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-slate-100 pt-5">
-                  <button
-                    type="button"
-                    onClick={handleVerifySession}
-                    disabled={checkingSession}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60"
-                  >
-                    <ShieldCheck className="h-3.5 w-3.5" />
-                    <span>
-                      {checkingSession ? 'Checking...' : 'Verify Session'}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleLogoutClick}
-                    disabled={loggingOut}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-xs font-semibold text-red-700 transition hover:bg-red-100 disabled:opacity-60"
-                  >
-                    <LogOut className="h-3.5 w-3.5" />
-                    <span>
-                      {loggingOut ? 'Signing out...' : 'Sign out'}
-                    </span>
-                  </button>
-                </div>
-
-                {sessionFeedback && (
-                  <p className="mt-4 text-xs font-medium text-indigo-700">
-                    {sessionFeedback}
-                  </p>
-                )}
               </div>
             </div>
           )}

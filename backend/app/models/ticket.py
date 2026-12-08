@@ -6,6 +6,7 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     JSON,
     String,
@@ -73,6 +74,15 @@ class Ticket(Base):
             "status IN ('To Do', 'In Progress', 'In Review', 'Done')",
             name="ck_tickets_valid_status",
         ),
+        Index("ix_tickets_project_ticket_number", "project_id", "ticket_number"),
+        Index("ix_tickets_project_status", "project_id", "status"),
+        Index("ix_tickets_project_assignee", "project_id", "assignee_id"),
+        Index("ix_tickets_project_priority", "project_id", "priority"),
+        Index("ix_tickets_project_type", "project_id", "type"),
+        Index("ix_tickets_project_due_date", "project_id", "due_date"),
+        Index("ix_tickets_project_created_at", "project_id", "created_at"),
+        Index("ix_tickets_project_updated_at", "project_id", "updated_at"),
+        Index("ix_tickets_labels_gin", "labels", postgresql_using="gin"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
@@ -147,4 +157,16 @@ class Ticket(Base):
         back_populates="ticket",
         cascade="all, delete-orphan",
         order_by="Subtask.id.asc()",
+    )
+    comments = relationship(
+        "Comment",
+        back_populates="ticket",
+        cascade="all, delete-orphan",
+        order_by="Comment.created_at.asc(), Comment.id.asc()",
+    )
+    activity_logs = relationship(
+        "ActivityLog",
+        back_populates="ticket",
+        cascade="all, delete-orphan",
+        order_by="ActivityLog.created_at.asc(), ActivityLog.id.asc()",
     )

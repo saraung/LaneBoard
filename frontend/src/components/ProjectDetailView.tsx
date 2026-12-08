@@ -1,10 +1,9 @@
 import {
   AlertCircle,
   ArrowLeft,
-  Calendar,
   CheckCircle2,
-  CheckSquare,
   Eye,
+  KanbanSquare,
   ListTodo,
   Loader2,
   Pencil,
@@ -21,20 +20,21 @@ import type {
   ProjectRole,
 } from '../types/projects'
 import type { Ticket } from '../types/tickets'
+import type { ProjectViewTab } from '../utils/router'
 import { CreateTicketModal } from './CreateTicketModal'
+import { KanbanBoardView } from './KanbanBoardView'
 import { RoleBadge } from './RoleBadge'
-import {
-  TicketPriorityBadge,
-  TicketStatusBadge,
-  TicketTypeBadge,
-} from './TicketBadges'
-import { TicketDetailModal } from './TicketDetailModal'
+import { TicketListView } from './TicketListView'
 
 interface ProjectDetailViewProps {
   projectId: number
   currentUserId: number
+  section: ProjectViewTab
+  onSectionChange: (nextSection: ProjectViewTab) => void
   onBack: () => void
   onProjectUpdated: (project: Project) => void
+  onOpenTicket: (projectKey: string, ticketKey: string, fromView: ProjectViewTab) => void
+  bannerMessage?: string | null
 }
 
 const PROJECT_KEY_REGEX = /^[A-Z][A-Z0-9]{1,9}$/
@@ -46,21 +46,149 @@ function getInitials(fullName: string): string {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
 }
 
+function ProjectDetailSkeleton({ section }: { section: ProjectViewTab }) {
+  return (
+    <div aria-busy="true" aria-label="Loading project" className="space-y-6">
+      <div className="h-6 w-32 animate-pulse rounded-lg bg-[#EFE8DF]" />
+
+      {/* Project Header Skeleton */}
+      <div className="animate-pulse rounded-2xl border border-[#E7E0D6] bg-white p-6 shadow-2xs">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="space-y-2.5">
+            <div className="flex items-center gap-2.5">
+              <div className="h-6 w-14 rounded-lg bg-[#E7E0D6]" />
+              <div className="h-7 w-48 rounded-lg bg-[#EFE8DF]" />
+              <div className="h-5 w-16 rounded-full bg-[#F3EDE4]" />
+            </div>
+            <div className="h-4 w-80 max-w-full rounded bg-[#F3EDE4]" />
+          </div>
+          <div className="flex gap-2">
+            <div className="h-9 w-28 rounded-xl bg-[#E9B8AB]/60" />
+            <div className="h-9 w-24 rounded-xl bg-[#F3EDE4]" />
+          </div>
+        </div>
+
+        <div className="mt-5 flex gap-2 border-t border-[#F3EDE4] pt-4">
+          <div className="h-8 w-24 rounded-lg bg-[#E7E0D6]" />
+          <div className="h-8 w-20 rounded-lg bg-[#F3EDE4]" />
+          <div className="h-8 w-24 rounded-lg bg-[#F3EDE4]" />
+        </div>
+      </div>
+
+      {/* Section Content Skeleton */}
+      {section === 'board' && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[#E7E0D6] bg-white px-4 py-3 shadow-2xs">
+            <div className="flex flex-wrap gap-2.5">
+              <div className="h-8 w-56 animate-pulse rounded-xl bg-[#F3EDE4]" />
+              <div className="h-8 w-28 animate-pulse rounded-xl bg-[#F3EDE4]" />
+              <div className="h-8 w-24 animate-pulse rounded-xl bg-[#F3EDE4]" />
+            </div>
+            <div className="h-4 w-20 animate-pulse rounded bg-[#EFE8DF]" />
+          </div>
+
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-4">
+            {[
+              'border-t-[#9C8E83]',
+              'border-t-[#3B6E8C]',
+              'border-t-amber-500',
+              'border-t-emerald-600',
+            ].map((accent, idx) => (
+              <div
+                key={idx}
+                className={`min-h-[400px] animate-pulse rounded-2xl border border-[#E7E0D6] border-t-4 ${accent} bg-[#F3EDE4]/70 p-4`}
+              >
+                <div className="mb-4 flex items-center justify-between">
+                  <div className="h-4 w-24 rounded bg-[#E7E0D6]" />
+                  <div className="h-5 w-7 rounded-full bg-white" />
+                </div>
+                <div className="space-y-3">
+                  {[0, 1, 2].map((card) => (
+                    <div
+                      key={card}
+                      className="rounded-xl border border-[#E7E0D6] bg-white p-3.5"
+                    >
+                      <div className="flex justify-between">
+                        <div className="h-4 w-14 rounded bg-[#E7E0D6]" />
+                        <div className="h-4 w-20 rounded bg-[#F3EDE4]" />
+                      </div>
+                      <div className="mt-3 h-3.5 w-full rounded bg-[#EFE8DF]" />
+                      <div className="mt-1.5 h-3.5 w-2/3 rounded bg-[#F3EDE4]" />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {section === 'list' && (
+        <div className="animate-pulse space-y-4">
+          <div className="h-28 rounded-2xl border border-[#E7E0D6] bg-white p-4" />
+          <div className="overflow-hidden rounded-2xl border border-[#E7E0D6] bg-white">
+            <div className="h-10 bg-[#F3EDE4]/70" />
+            {[0, 1, 2, 3, 4, 5].map((row) => (
+              <div
+                key={row}
+                className="flex items-center gap-4 border-t border-[#F3EDE4] px-4 py-3.5"
+              >
+                <div className="h-5 w-14 rounded bg-[#E7E0D6]" />
+                <div className="h-4 flex-1 rounded bg-[#EFE8DF]" />
+                <div className="h-5 w-14 rounded bg-[#F3EDE4]" />
+                <div className="h-5 w-16 rounded bg-[#F3EDE4]" />
+                <div className="h-5 w-20 rounded-full bg-[#F3EDE4]" />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {section === 'members' && (
+        <div className="animate-pulse space-y-6">
+          <div className="h-32 rounded-2xl border border-[#E7E0D6] bg-white p-6" />
+          <div className="overflow-hidden rounded-2xl border border-[#E7E0D6] bg-white">
+            {[0, 1, 2, 3].map((row) => (
+              <div
+                key={row}
+                className="flex items-center justify-between border-t border-[#F3EDE4] px-6 py-4 first:border-t-0"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="h-9 w-9 rounded-full bg-[#FDF1ED]" />
+                  <div className="space-y-1.5">
+                    <div className="h-4 w-32 rounded bg-[#EFE8DF]" />
+                    <div className="h-3 w-44 rounded bg-[#F3EDE4]" />
+                  </div>
+                </div>
+                <div className="h-7 w-24 rounded-lg bg-[#F3EDE4]" />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
 export function ProjectDetailView({
   projectId,
   currentUserId,
+  section,
+  onSectionChange,
   onBack,
   onProjectUpdated,
+  onOpenTicket,
+  bannerMessage,
 }: ProjectDetailViewProps) {
   const [project, setProject] = useState<Project | null>(null)
   const [members, setMembers] = useState<ProjectMember[]>([])
-  const [tickets, setTickets] = useState<Ticket[]>([])
+  const [boardTickets, setBoardTickets] = useState<Ticket[]>([])
+  const [totalTicketCount, setTotalTicketCount] = useState(0)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
 
-  const [section, setSection] = useState<'tickets' | 'members'>('tickets')
+  const [listRefreshNonce, setListRefreshNonce] = useState(0)
   const [showCreateTicket, setShowCreateTicket] = useState(false)
-  const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null)
 
   // Admin: edit project state
   const [editing, setEditing] = useState(false)
@@ -78,20 +206,23 @@ export function ProjectDetailView({
   // Shared action feedback
   const [busyUserId, setBusyUserId] = useState<number | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
-  const [actionSuccess, setActionSuccess] = useState<string | null>(null)
+  const [actionSuccess, setActionSuccess] = useState<string | null>(
+    bannerMessage ?? null,
+  )
 
   useEffect(() => {
     let active = true
     Promise.all([
       projectsApi.get(projectId),
       projectsApi.listMembers(projectId),
-      ticketsApi.list(projectId),
+      ticketsApi.list(projectId, { page: 1, page_size: 200 }),
     ])
-      .then(([projData, memberData, ticketData]) => {
+      .then(([projData, memberData, ticketPage]) => {
         if (!active) return
         setProject(projData)
         setMembers(memberData)
-        setTickets(ticketData)
+        setBoardTickets(ticketPage.items)
+        setTotalTicketCount(ticketPage.total)
         setEditName(projData.name)
         setEditKey(projData.key)
         setEditDescription(projData.description)
@@ -112,15 +243,24 @@ export function ProjectDetailView({
     }
   }, [projectId])
 
+  async function refreshBoardTickets() {
+    try {
+      const ticketPage = await ticketsApi.list(projectId, {
+        page: 1,
+        page_size: 200,
+      })
+      setBoardTickets(ticketPage.items)
+      setTotalTicketCount(ticketPage.total)
+      setListRefreshNonce((n) => n + 1)
+    } catch (err) {
+      setActionError(
+        err instanceof ApiError ? err.detail : 'Could not refresh tickets.',
+      )
+    }
+  }
+
   if (loading) {
-    return (
-      <div className="flex items-center justify-center rounded-2xl border border-slate-200 bg-white py-20">
-        <div className="flex items-center gap-2 text-sm text-slate-500">
-          <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />
-          <span>Loading project...</span>
-        </div>
-      </div>
-    )
+    return <ProjectDetailSkeleton section={section} />
   }
 
   if (loadError || !project) {
@@ -129,14 +269,14 @@ export function ProjectDetailView({
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#6E6259] hover:text-[#231A16]"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           <span>Back to Projects</span>
         </button>
 
-        <div className="flex items-start gap-2.5 rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+        <div className="flex items-start gap-2.5 rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-700">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
           <span>{loadError ?? 'Project not found.'}</span>
         </div>
       </div>
@@ -145,7 +285,8 @@ export function ProjectDetailView({
 
   const isAdmin = project.my_role === 'admin'
   const isViewer = project.my_role === 'viewer'
-  const canEditTickets = project.my_role === 'admin' || project.my_role === 'member'
+  const canEditTickets =
+    project.my_role === 'admin' || project.my_role === 'member'
 
   async function handleSaveProject(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -301,7 +442,7 @@ export function ProjectDetailView({
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-slate-600 transition hover:bg-slate-200/60 hover:text-slate-900"
+          className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-[#6E6259] transition hover:bg-[#F3EDE4] hover:text-[#231A16]"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           <span>Back to Projects</span>
@@ -309,19 +450,19 @@ export function ProjectDetailView({
       </div>
 
       {/* Project Header Card */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
+      <div className="rounded-2xl border border-[#E7E0D6] bg-white p-6 shadow-2xs">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2.5">
-              <span className="rounded-lg bg-slate-900 px-2.5 py-1 font-mono text-xs font-semibold text-white">
+              <span className="rounded-lg bg-[#231A16] px-2.5 py-1 font-mono text-xs font-semibold text-white">
                 {project.key}
               </span>
-              <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+              <h1 className="text-2xl font-semibold tracking-tight text-[#231A16]">
                 {project.name}
               </h1>
               <RoleBadge role={project.my_role} />
             </div>
-            <p className="max-w-2xl text-sm text-slate-600">
+            <p className="max-w-2xl text-sm text-[#6E6259]">
               {project.description || 'No project description provided.'}
             </p>
           </div>
@@ -331,7 +472,7 @@ export function ProjectDetailView({
               <button
                 type="button"
                 onClick={() => setShowCreateTicket(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm shadow-indigo-600/20 transition hover:bg-indigo-700"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#C2593F] px-3.5 py-2 text-xs font-semibold text-white shadow-sm shadow-[#C2593F]/20 transition hover:bg-[#A84830]"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>Create Ticket</span>
@@ -345,7 +486,7 @@ export function ProjectDetailView({
                   setActionError(null)
                   setActionSuccess(null)
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#E7E0D6] bg-white px-3.5 py-2 text-xs font-semibold text-[#231A16] shadow-2xs transition hover:bg-[#FAF7F2]"
               >
                 <Pencil className="h-3.5 w-3.5" />
                 <span>Edit Project</span>
@@ -356,46 +497,59 @@ export function ProjectDetailView({
 
         {/* Role permissions notice */}
         {isViewer && (
-          <div className="mt-4 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
-            <Eye className="h-4 w-4 shrink-0 text-slate-500" />
+          <div className="mt-4 flex items-center gap-2 rounded-xl border border-[#E7E0D6] bg-[#FAF7F2] px-3.5 py-2.5 text-xs text-[#6E6259]">
+            <Eye className="h-4 w-4 shrink-0 text-[#6E6259]" />
             <span>
               You have read-only viewer access. Creating or editing tickets,
-              sub-tasks, and project settings is disabled.
+              sub-tasks, comments, and project settings is disabled.
             </span>
           </div>
         )}
 
         {/* Section Tabs */}
-        <div className="mt-5 flex items-center gap-2 border-t border-slate-100 pt-4">
+        <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-[#F3EDE4] pt-4">
           <button
             type="button"
-            onClick={() => setSection('tickets')}
+            onClick={() => onSectionChange('board')}
             className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-              section === 'tickets'
-                ? 'bg-slate-900 text-white'
-                : 'text-slate-600 hover:bg-slate-100'
+              section === 'board'
+                ? 'bg-[#231A16] text-white'
+                : 'text-[#6E6259] hover:bg-[#F3EDE4]'
             }`}
           >
-            <ListTodo className="h-3.5 w-3.5" />
-            <span>Tickets</span>
+            <KanbanSquare className="h-3.5 w-3.5" />
+            <span>Board</span>
             <span
               className={`rounded px-1.5 py-0.5 text-[10px] ${
-                section === 'tickets'
+                section === 'board'
                   ? 'bg-white/15 text-white'
-                  : 'bg-slate-100 text-slate-600'
+                  : 'bg-[#F3EDE4] text-[#6E6259]'
               }`}
             >
-              {tickets.length}
+              {totalTicketCount}
             </span>
           </button>
 
           <button
             type="button"
-            onClick={() => setSection('members')}
+            onClick={() => onSectionChange('list')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+              section === 'list'
+                ? 'bg-[#231A16] text-white'
+                : 'text-[#6E6259] hover:bg-[#F3EDE4]'
+            }`}
+          >
+            <ListTodo className="h-3.5 w-3.5" />
+            <span>List</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onSectionChange('members')}
             className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
               section === 'members'
-                ? 'bg-slate-900 text-white'
-                : 'text-slate-600 hover:bg-slate-100'
+                ? 'bg-[#231A16] text-white'
+                : 'text-[#6E6259] hover:bg-[#F3EDE4]'
             }`}
           >
             <Users className="h-3.5 w-3.5" />
@@ -404,7 +558,7 @@ export function ProjectDetailView({
               className={`rounded px-1.5 py-0.5 text-[10px] ${
                 section === 'members'
                   ? 'bg-white/15 text-white'
-                  : 'bg-slate-100 text-slate-600'
+                  : 'bg-[#F3EDE4] text-[#6E6259]'
               }`}
             >
               {members.length}
@@ -416,13 +570,13 @@ export function ProjectDetailView({
         {isAdmin && editing && (
           <form
             onSubmit={handleSaveProject}
-            className="mt-5 space-y-4 border-t border-slate-100 pt-5"
+            className="mt-5 space-y-4 border-t border-[#F3EDE4] pt-5"
           >
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <div className="sm:col-span-2">
                 <label
                   htmlFor="edit-project-name"
-                  className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600"
+                  className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-[#6E6259]"
                 >
                   Project Name
                 </label>
@@ -431,13 +585,13 @@ export function ProjectDetailView({
                   type="text"
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
-                  className="block w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"
+                  className="block w-full rounded-xl border border-[#E7E0D6] px-3.5 py-2 text-sm text-[#231A16] outline-none focus:border-[#C2593F] focus:ring-4 focus:ring-[#C2593F]/15"
                 />
               </div>
               <div>
                 <label
                   htmlFor="edit-project-key"
-                  className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600"
+                  className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-[#6E6259]"
                 >
                   Key
                 </label>
@@ -447,7 +601,7 @@ export function ProjectDetailView({
                   maxLength={10}
                   value={editKey}
                   onChange={(e) => setEditKey(e.target.value.toUpperCase())}
-                  className="block w-full rounded-xl border border-slate-300 px-3.5 py-2 font-mono text-sm uppercase text-slate-900 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"
+                  className="block w-full rounded-xl border border-[#E7E0D6] px-3.5 py-2 font-mono text-sm uppercase text-[#231A16] outline-none focus:border-[#C2593F] focus:ring-4 focus:ring-[#C2593F]/15"
                 />
               </div>
             </div>
@@ -455,7 +609,7 @@ export function ProjectDetailView({
             <div>
               <label
                 htmlFor="edit-project-description"
-                className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600"
+                className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-[#6E6259]"
               >
                 Description
               </label>
@@ -464,7 +618,7 @@ export function ProjectDetailView({
                 rows={2}
                 value={editDescription}
                 onChange={(e) => setEditDescription(e.target.value)}
-                className="block w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"
+                className="block w-full rounded-xl border border-[#E7E0D6] px-3.5 py-2 text-sm text-[#231A16] outline-none focus:border-[#C2593F] focus:ring-4 focus:ring-[#C2593F]/15"
               />
             </div>
 
@@ -477,14 +631,14 @@ export function ProjectDetailView({
                   setEditKey(project.key)
                   setEditDescription(project.description)
                 }}
-                className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                className="rounded-xl border border-[#E7E0D6] bg-white px-3.5 py-2 text-xs font-semibold text-[#231A16] hover:bg-[#FAF7F2]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={savingProject}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#C2593F] px-4 py-2 text-xs font-semibold text-white hover:bg-[#A84830] disabled:opacity-60"
               >
                 {savingProject && (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -500,9 +654,9 @@ export function ProjectDetailView({
       {actionError && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+          className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
         >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
           <span>{actionError}</span>
         </div>
       )}
@@ -516,139 +670,50 @@ export function ProjectDetailView({
         </div>
       )}
 
-      {/* Tickets Tab */}
-      {section === 'tickets' && (
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
-          <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
-            <div>
-              <h2 className="text-base font-semibold text-slate-900">
-                Tickets
-              </h2>
-              <p className="text-xs text-slate-500">
-                Select any ticket to inspect, update status, or manage
-                sub-tasks.
-              </p>
-            </div>
-            {canEditTickets && (
-              <button
-                type="button"
-                onClick={() => setShowCreateTicket(true)}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                <span>New Ticket</span>
-              </button>
-            )}
-          </div>
+      {/* Kanban Board Tab */}
+      {section === 'board' && (
+        <KanbanBoardView
+          projectId={project.id}
+          currentUserId={currentUserId}
+          tickets={boardTickets}
+          canEdit={canEditTickets}
+          onTicketUpdated={(updated) => {
+            setBoardTickets((prev) =>
+              prev.map((t) => (t.id === updated.id ? updated : t)),
+            )
+            setListRefreshNonce((n) => n + 1)
+          }}
+          onRefreshRequested={() => void refreshBoardTickets()}
+          onSelectTicket={(t) => onOpenTicket(project.key, t.key, 'board')}
+        />
+      )}
 
-          {tickets.length === 0 ? (
-            <div className="p-12 text-center">
-              <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100 text-slate-500">
-                <ListTodo className="h-5 w-5" />
-              </div>
-              <h3 className="text-sm font-semibold text-slate-900">
-                No tickets in {project.key} yet
-              </h3>
-              <p className="mt-1 text-xs text-slate-500">
-                {canEditTickets
-                  ? 'Create a ticket to start tracking work.'
-                  : 'Tickets created by project members will appear here.'}
-              </p>
-              {canEditTickets && (
-                <button
-                  type="button"
-                  onClick={() => setShowCreateTicket(true)}
-                  className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  <span>Create Ticket</span>
-                </button>
-              )}
-            </div>
-          ) : (
-            <div className="divide-y divide-slate-100">
-              {tickets.map((ticket) => {
-                const doneSubtasks = ticket.subtasks.filter(
-                  (s) => s.is_done,
-                ).length
-                return (
-                  <button
-                    key={ticket.id}
-                    type="button"
-                    onClick={() => setSelectedTicket(ticket)}
-                    className="flex w-full flex-wrap items-center justify-between gap-3 px-6 py-4 text-left transition hover:bg-slate-50"
-                  >
-                    <div className="min-w-0 flex-1 space-y-1.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="rounded bg-slate-900 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-white">
-                          {ticket.key}
-                        </span>
-                        <TicketTypeBadge type={ticket.type} />
-                        <span className="truncate text-sm font-medium text-slate-900">
-                          {ticket.title}
-                        </span>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
-                        <span>
-                          Assignee:{' '}
-                          <span className="font-medium text-slate-700">
-                            {ticket.assignee?.full_name ?? 'Unassigned'}
-                          </span>
-                        </span>
-                        {ticket.subtasks.length > 0 && (
-                          <span className="inline-flex items-center gap-1">
-                            <CheckSquare className="h-3.5 w-3.5 text-slate-400" />
-                            <span>
-                              {doneSubtasks}/{ticket.subtasks.length}
-                            </span>
-                          </span>
-                        )}
-                        {ticket.due_date && (
-                          <span className="inline-flex items-center gap-1">
-                            <Calendar className="h-3.5 w-3.5 text-slate-400" />
-                            <span>{ticket.due_date}</span>
-                          </span>
-                        )}
-                        {ticket.labels.map((label) => (
-                          <span
-                            key={label}
-                            className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-600"
-                          >
-                            {label}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="flex shrink-0 items-center gap-2">
-                      <TicketPriorityBadge priority={ticket.priority} />
-                      <TicketStatusBadge status={ticket.status} />
-                    </div>
-                  </button>
-                )
-              })}
-            </div>
-          )}
-        </div>
+      {/* Filterable & Paginated List Tab */}
+      {section === 'list' && (
+        <TicketListView
+          projectId={project.id}
+          members={members}
+          refreshNonce={listRefreshNonce}
+          onSelectTicket={(t) => onOpenTicket(project.key, t.key, 'list')}
+        />
       )}
 
       {/* Members Tab */}
       {section === 'members' && (
         <div className="space-y-6">
           {isAdmin && (
-            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
+            <div className="rounded-2xl border border-[#E7E0D6] bg-white p-6 shadow-2xs">
               <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-base font-semibold text-slate-900">
+                  <h2 className="text-base font-semibold text-[#231A16]">
                     Add Project Member
                   </h2>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-[#6E6259]">
                     Add an existing LaneBoard user by email or user ID.
                   </p>
                 </div>
 
-                <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
+                <div className="inline-flex rounded-lg border border-[#E7E0D6] bg-[#FAF7F2] p-0.5 text-xs">
                   <button
                     type="button"
                     onClick={() => {
@@ -657,8 +722,8 @@ export function ProjectDetailView({
                     }}
                     className={`rounded-md px-2.5 py-1 font-medium transition ${
                       lookupMode === 'email'
-                        ? 'bg-white text-slate-900 shadow-2xs'
-                        : 'text-slate-500 hover:text-slate-700'
+                        ? 'bg-white text-[#231A16] shadow-2xs'
+                        : 'text-[#6E6259] hover:text-[#231A16]'
                     }`}
                   >
                     By Email
@@ -671,8 +736,8 @@ export function ProjectDetailView({
                     }}
                     className={`rounded-md px-2.5 py-1 font-medium transition ${
                       lookupMode === 'user_id'
-                        ? 'bg-white text-slate-900 shadow-2xs'
-                        : 'text-slate-500 hover:text-slate-700'
+                        ? 'bg-white text-[#231A16] shadow-2xs'
+                        : 'text-[#6E6259] hover:text-[#231A16]'
                     }`}
                   >
                     By User ID
@@ -696,7 +761,7 @@ export function ProjectDetailView({
                   aria-label={
                     lookupMode === 'email' ? 'Member email' : 'Member user ID'
                   }
-                  className="flex-1 rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"
+                  className="flex-1 rounded-xl border border-[#E7E0D6] px-3.5 py-2 text-sm text-[#231A16] placeholder-[#9C8E83] outline-none transition focus:border-[#C2593F] focus:ring-4 focus:ring-[#C2593F]/15"
                 />
                 <select
                   value={newMemberRole}
@@ -704,7 +769,7 @@ export function ProjectDetailView({
                     setNewMemberRole(e.target.value as ProjectRole)
                   }
                   aria-label="Member role"
-                  className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"
+                  className="rounded-xl border border-[#E7E0D6] bg-white px-3.5 py-2 text-sm text-[#231A16] outline-none focus:border-[#C2593F] focus:ring-4 focus:ring-[#C2593F]/15"
                 >
                   <option value="member">Member</option>
                   <option value="viewer">Viewer</option>
@@ -713,7 +778,7 @@ export function ProjectDetailView({
                 <button
                   type="submit"
                   disabled={addingMember}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-indigo-600/20 transition hover:bg-indigo-700 disabled:opacity-60"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#C2593F] px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-[#C2593F]/20 transition hover:bg-[#A84830] disabled:opacity-60"
                 >
                   {addingMember ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -726,20 +791,20 @@ export function ProjectDetailView({
             </div>
           )}
 
-          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
-            <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+          <div className="overflow-hidden rounded-2xl border border-[#E7E0D6] bg-white shadow-2xs">
+            <div className="flex items-center justify-between border-b border-[#F3EDE4] px-6 py-4">
               <div>
-                <h2 className="text-base font-semibold text-slate-900">
+                <h2 className="text-base font-semibold text-[#231A16]">
                   Project Members
                 </h2>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-[#6E6259]">
                   {members.length}{' '}
                   {members.length === 1 ? 'member' : 'members'} in {project.key}
                 </p>
               </div>
             </div>
 
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-[#F3EDE4]">
               {members.map((member) => {
                 const isBusy = busyUserId === member.user_id
                 const isSelf = member.user_id === currentUserId
@@ -750,21 +815,21 @@ export function ProjectDetailView({
                     className="flex flex-wrap items-center justify-between gap-4 px-6 py-4"
                   >
                     <div className="flex items-center gap-3">
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-700">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#FDF1ED] text-xs font-semibold text-[#9E3F28]">
                         {getInitials(member.full_name)}
                       </div>
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="text-sm font-medium text-slate-900">
+                          <span className="text-sm font-medium text-[#231A16]">
                             {member.full_name}
                           </span>
                           {isSelf && (
-                            <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
+                            <span className="rounded-md bg-[#F3EDE4] px-1.5 py-0.5 text-[10px] font-semibold text-[#6E6259]">
                               You
                             </span>
                           )}
                         </div>
-                        <p className="text-xs text-slate-500">
+                        <p className="text-xs text-[#6E6259]">
                           {member.email} &middot; ID #{member.user_id}
                         </p>
                       </div>
@@ -783,7 +848,7 @@ export function ProjectDetailView({
                                 e.target.value as ProjectRole,
                               )
                             }
-                            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 outline-none focus:border-indigo-500 disabled:opacity-50"
+                            className="rounded-lg border border-[#E7E0D6] bg-white px-2.5 py-1.5 text-xs font-medium text-[#231A16] outline-none focus:border-[#C2593F] disabled:opacity-50"
                           >
                             <option value="admin">Admin</option>
                             <option value="member">Member</option>
@@ -795,7 +860,7 @@ export function ProjectDetailView({
                             disabled={isBusy}
                             onClick={() => void handleRemoveMember(member)}
                             aria-label={`Remove ${member.full_name}`}
-                            className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-700 transition hover:bg-red-100 disabled:opacity-50"
+                            className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-medium text-rose-700 transition hover:bg-rose-100 disabled:opacity-50"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                             <span className="hidden sm:inline">Remove</span>
@@ -820,32 +885,11 @@ export function ProjectDetailView({
           members={members}
           onClose={() => setShowCreateTicket(false)}
           onCreated={(created) => {
-            setTickets((prev) => [created, ...prev])
+            setBoardTickets((prev) => [created, ...prev])
+            setTotalTicketCount((c) => c + 1)
+            setListRefreshNonce((n) => n + 1)
             setShowCreateTicket(false)
-            setSection('tickets')
-            setSelectedTicket(created)
-          }}
-        />
-      )}
-
-      {selectedTicket && (
-        <TicketDetailModal
-          key={selectedTicket.id}
-          ticket={selectedTicket}
-          projectId={project.id}
-          myRole={project.my_role}
-          members={members}
-          onClose={() => setSelectedTicket(null)}
-          onUpdated={(updated) => {
-            setTickets((prev) =>
-              prev.map((t) => (t.id === updated.id ? updated : t)),
-            )
-            setSelectedTicket(updated)
-          }}
-          onDeleted={(deletedId) => {
-            setTickets((prev) => prev.filter((t) => t.id !== deletedId))
-            setSelectedTicket(null)
-            setActionSuccess('Ticket deleted.')
+            onOpenTicket(project.key, created.key, section)
           }}
         />
       )}

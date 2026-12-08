@@ -182,3 +182,18 @@ def test_seed_demo_user_is_idempotent_and_can_login(client, db_session):
         },
     )
     assert login_res.status_code == 200
+
+
+def test_login_returns_503_when_database_is_unreachable(
+    client, db_session, monkeypatch
+):
+    def fail_scalar(*_args, **_kwargs):
+        raise OperationalError("SELECT 1", {}, Exception("connection timeout"))
+
+    monkeypatch.setattr(db_session, "scalar", fail_scalar)
+    res = client.post(
+        "/api/auth/login",
+        json={"email": "demo@laneboard.dev", "password": "DemoPass123!"},
+    )
+    assert res.status_code == 503
+    assert "Database unavailable" in res.json()["detail"]

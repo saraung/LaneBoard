@@ -5,9 +5,9 @@ interface RoleBadgeProps {
 }
 
 const ROLE_STYLES: Record<ProjectRole, string> = {
-  admin: 'border-indigo-200 bg-indigo-50 text-indigo-700',
-  member: 'border-sky-200 bg-sky-50 text-sky-700',
-  viewer: 'border-slate-200 bg-slate-100 text-slate-600',
+  admin: 'border-[#E9B8AB] bg-[#FDF1ED] text-[#9E3F28]',
+  member: 'border-amber-200 bg-amber-50 text-amber-800',
+  viewer: 'border-[#E7E0D6] bg-[#F3EDE4] text-[#6E6259]',
 }
 
 const ROLE_LABELS: Record<ProjectRole, string> = {

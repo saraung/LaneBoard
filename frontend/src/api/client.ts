@@ -13,9 +13,13 @@ import type {
   UpdateProjectPayload,
 } from '../types/projects'
 import type {
+  ActivityLog,
   CreateTicketPayload,
+  PaginatedTicketsResponse,
   Subtask,
   Ticket,
+  TicketComment,
+  TicketListParams,
   UpdateTicketPayload,
 } from '../types/tickets'
 
@@ -272,8 +276,30 @@ export const projectsApi = {
 }
 
 export const ticketsApi = {
-  list(projectId: number): Promise<Ticket[]> {
-    return apiRequest<Ticket[]>(`/api/projects/${projectId}/tickets`)
+  list(
+    projectId: number,
+    params: TicketListParams = {},
+  ): Promise<PaginatedTicketsResponse> {
+    const query = new URLSearchParams()
+    if (params.status) query.set('status', params.status)
+    if (params.assignee_id !== undefined && params.assignee_id !== '') {
+      query.set('assignee_id', String(params.assignee_id))
+    }
+    if (params.priority) query.set('priority', params.priority)
+    if (params.type) query.set('type', params.type)
+    if (params.label?.trim()) query.set('label', params.label.trim())
+    if (params.due_date_from) query.set('due_date_from', params.due_date_from)
+    if (params.due_date_to) query.set('due_date_to', params.due_date_to)
+    if (params.q?.trim()) query.set('q', params.q.trim())
+    if (params.sort_by) query.set('sort_by', params.sort_by)
+    if (params.sort_dir) query.set('sort_dir', params.sort_dir)
+    if (params.page) query.set('page', String(params.page))
+    if (params.page_size) query.set('page_size', String(params.page_size))
+
+    const suffix = query.toString()
+    return apiRequest<PaginatedTicketsResponse>(
+      `/api/projects/${projectId}/tickets${suffix ? `?${suffix}` : ''}`,
+    )
   },
 
   create(projectId: number, payload: CreateTicketPayload): Promise<Ticket> {
@@ -285,6 +311,12 @@ export const ticketsApi = {
 
   get(projectId: number, ticketId: number): Promise<Ticket> {
     return apiRequest<Ticket>(`/api/projects/${projectId}/tickets/${ticketId}`)
+  },
+
+  getByKey(projectId: number, ticketKey: string): Promise<Ticket> {
+    return apiRequest<Ticket>(
+      `/api/projects/${projectId}/tickets/by-key/${encodeURIComponent(ticketKey)}`,
+    )
   },
 
   update(
@@ -346,6 +378,60 @@ export const ticketsApi = {
       {
         method: 'DELETE',
       },
+    )
+  },
+
+  listComments(projectId: number, ticketId: number): Promise<TicketComment[]> {
+    return apiRequest<TicketComment[]>(
+      `/api/projects/${projectId}/tickets/${ticketId}/comments`,
+    )
+  },
+
+  createComment(
+    projectId: number,
+    ticketId: number,
+    body: string,
+  ): Promise<TicketComment> {
+    return apiRequest<TicketComment>(
+      `/api/projects/${projectId}/tickets/${ticketId}/comments`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ body }),
+      },
+    )
+  },
+
+  updateComment(
+    projectId: number,
+    ticketId: number,
+    commentId: number,
+    body: string,
+  ): Promise<TicketComment> {
+    return apiRequest<TicketComment>(
+      `/api/projects/${projectId}/tickets/${ticketId}/comments/${commentId}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ body }),
+      },
+    )
+  },
+
+  deleteComment(
+    projectId: number,
+    ticketId: number,
+    commentId: number,
+  ): Promise<void> {
+    return apiRequest<void>(
+      `/api/projects/${projectId}/tickets/${ticketId}/comments/${commentId}`,
+      {
+        method: 'DELETE',
+      },
+    )
+  },
+
+  listActivity(projectId: number, ticketId: number): Promise<ActivityLog[]> {
+    return apiRequest<ActivityLog[]>(
+      `/api/projects/${projectId}/tickets/${ticketId}/activity`,
     )
   },
 }
