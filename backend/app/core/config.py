@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     ]
 
     SEED_DEMO_USER: bool = True
+    SEED_ON_STARTUP: bool = True
     DEMO_USER_EMAIL: str = "demo@laneboard.dev"
     DEMO_USER_PASSWORD: str = "DemoPass123!"
     DEMO_USER_FULL_NAME: str = "Demo User"

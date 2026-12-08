@@ -1,3 +1,5 @@
+import logging
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
@@ -197,3 +199,13 @@ def test_login_returns_503_when_database_is_unreachable(
     )
     assert res.status_code == 503
     assert "Database unavailable" in res.json()["detail"]
+
+
+def test_request_logging_middleware_logs_method_path_status_and_timing(client, caplog):
+    with caplog.at_level(logging.INFO, logger="app.main"):
+        res = client.get("/health")
+    assert res.status_code == 200
+    assert any(
+        "GET /health -> 200" in record.message and "ms)" in record.message
+        for record in caplog.records
+    )

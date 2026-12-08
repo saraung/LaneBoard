@@ -13,7 +13,7 @@ Usage (from backend/):
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from app import models  # noqa: F401
@@ -195,6 +195,11 @@ def seed_sample_data(db: Session) -> SeedSummary:
     """Idempotently seed 6 users, 2 projects, and 200 tickets with related records."""
     summary = SeedSummary()
 
+    # Serialize concurrent seed executions on PostgreSQL (e.g., multi-container boot).
+    bind = db.get_bind()
+    if bind is not None and bind.dialect.name == "postgresql":
+        db.execute(text("SELECT pg_advisory_xact_lock(948271)"))
+
     # 1. Users
     users_by_email: dict[str, User] = {}
     for spec in SEED_USERS:
@@ -270,6 +275,11 @@ def seed_sample_data(db: Session) -> SeedSummary:
                 select(Ticket.key).where(Ticket.project_id == project.id)
             ).all()
         )
+        existing_numbers = set(
+            db.scalars(
+                select(Ticket.ticket_number).where(Ticket.project_id == project.id)
+            ).all()
+        )
 
         # Only assign tickets to admins/members of that project
         editors = [
@@ -282,7 +292,7 @@ def seed_sample_data(db: Session) -> SeedSummary:
 
         for num in range(1, proj_spec.ticket_count + 1):
             ticket_key = f"{proj_spec.key}-{num}"
-            if ticket_key in existing_keys:
+            if ticket_key in existing_keys or num in existing_numbers:
                 summary.tickets_existing += 1
                 continue
 

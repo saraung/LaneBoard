@@ -7,8 +7,10 @@ from sqlalchemy import (
     literal_column,
     or_,
     select,
+    type_coerce,
     update,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.models.activity_log import ActivityLog
@@ -432,7 +434,7 @@ def list_filtered_tickets(
         clean_label = label.strip()
         dialect_name = db.get_bind().dialect.name
         if dialect_name == "postgresql":
-            filters.append(Ticket.labels.contains([clean_label]))
+            filters.append(type_coerce(Ticket.labels, JSONB).contains([clean_label]))
         else:
             json_items = func.json_each(Ticket.labels).table_valued("value")
             filters.append(

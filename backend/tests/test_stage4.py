@@ -3,7 +3,9 @@ import time
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, insert
+from sqlalchemy import create_engine, insert, select, type_coerce
+from sqlalchemy.dialects import postgresql
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -511,3 +513,12 @@ def test_filtered_query_performance_under_300ms_with_10000_tickets(
         app.dependency_overrides.clear()
         Base.metadata.drop_all(bind=engine)
         engine.dispose()
+
+
+def test_postgresql_label_filter_compiles_to_jsonb_contains():
+    stmt = select(Ticket.id).where(
+        type_coerce(Ticket.labels, JSONB).contains(["payments"])
+    )
+    compiled = str(stmt.compile(dialect=postgresql.dialect()))
+    assert "@>" in compiled
+    assert "LIKE" not in compiled

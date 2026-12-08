@@ -6,6 +6,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
+    SEED_ON_STARTUP=true \
     PATH="/app/.venv/bin:$PATH"
 
 WORKDIR /app
@@ -17,4 +18,4 @@ COPY app ./app
 
 EXPOSE 8000
 
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["sh", "-c", "if [ \"$(printf '%s' \"${SEED_ON_STARTUP:-true}\" | tr '[:upper:]' '[:lower:]')\" = \"true\" ]; then python -m app.db.seed; fi && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"]

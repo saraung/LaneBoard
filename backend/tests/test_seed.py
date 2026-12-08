@@ -99,21 +99,33 @@ def test_seed_populates_expected_data_and_is_idempotent(db_session):
     )
     assert done_incomplete == 0
 
-    # Re-run must be completely idempotent
-    second = seed_sample_data(db_session)
-    assert second.users_created == 0
-    assert second.users_existing == 6
-    assert second.projects_created == 0
-    assert second.projects_existing == 2
-    assert second.memberships_created == 0
-    assert second.tickets_created == 0
-    assert second.tickets_existing == 200
-    assert second.subtasks_created == 0
-    assert second.comments_created == 0
-    assert second.activities_created == 0
-    assert _table_counts(db_session) == counts_after_first
+    # Re-run multiple times (simulating repeated container restarts) -> strictly idempotent
+    for _attempt in range(2):
+        repeat = seed_sample_data(db_session)
+        assert repeat.users_created == 0
+        assert repeat.users_existing == 6
+        assert repeat.projects_created == 0
+        assert repeat.projects_existing == 2
+        assert repeat.memberships_created == 0
+        assert repeat.tickets_created == 0
+        assert repeat.tickets_existing == 200
+        assert repeat.subtasks_created == 0
+        assert repeat.comments_created == 0
+        assert repeat.activities_created == 0
+        assert _table_counts(db_session) == counts_after_first
 
-    report = format_seed_report(second)
+    # Verify exact PAY-1..100 / WEB-1..100 keys and synchronized next_ticket_number counters
+    for key in ("PAY", "WEB"):
+        proj = db_session.scalar(select(Project).where(Project.key == key))
+        assert proj is not None
+        assert proj.next_ticket_number == 100
+        proj_keys = db_session.scalars(
+            select(Ticket.key).where(Ticket.project_id == proj.id)
+        ).all()
+        assert len(proj_keys) == 100
+        assert set(proj_keys) == {f"{key}-{i}" for i in range(1, 101)}
+
+    report = format_seed_report(repeat)
     for spec in SEED_USERS:
         assert spec.email in report
         assert spec.password in report
